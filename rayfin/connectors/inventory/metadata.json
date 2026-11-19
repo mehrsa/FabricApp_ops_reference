@@ -1,0 +1,60 @@
+{
+  "source": "inventory",
+  "connector": "fabric-sqldatabase",
+  "connectionString": "x6eps4xrq2xudenlfv6naeo3i4-utwtuzte3zcunehmvozn7ajzzm.msit-database.fabric.microsoft.com",
+  "discoveredAt": "2026-11-18T17:29:30.907Z",
+  "schemas": [
+    {
+      "schemaName": "dbo",
+      "tables": [
+        {
+          "tableName": "Inventory",
+          "columns": [
+            {
+              "columnName": "id",
+              "dataType": "int",
+              "isNullable": false,
+              "precision": 10,
+              "scale": 0
+            },
+            {
+              "columnName": "sku",
+              "dataType": "nvarchar",
+              "isNullable": false,
+              "maxLength": 40
+            },
+            {
+              "columnName": "product",
+              "dataType": "nvarchar",
+              "isNullable": false,
+              "maxLength": 100
+            },
+            {
+              "columnName": "region",
+              "dataType": "nvarchar",
+              "isNullable": false,
+              "maxLength": 20
+            },
+            {
+              "columnName": "available",
+              "dataType": "int",
+              "isNullable": false,
+              "precision": 10,
+              "scale": 0
+            },
+            {
+              "columnName": "reorderLevel",
+              "dataType": "int",
+              "isNullable": false,
+              "precision": 10,
+              "scale": 0
+            }
+          ],
+          "primaryKeyColumns": [
+            "id"
+          ]
+        }
+      ]
+    }
+  ]
+}

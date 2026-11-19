@@ -1,0 +1,58 @@
+{
+  "source": "lakehouse",
+  "connector": "fabric-sqlanalytics",
+  "connectionString": "x6eps4xrq2xudenlfv6naeo3i4-utwtuzte3zcunehmvozn7ajzzm.msit-datawarehouse.fabric.microsoft.com",
+  "discoveredAt": "2026-11-18T17:29:21.194Z",
+  "schemas": [
+    {
+      "schemaName": "dbo",
+      "tables": [
+        {
+          "tableName": "Fulfillment",
+          "columns": [
+            {
+              "columnName": "id",
+              "dataType": "int",
+              "isNullable": true,
+              "precision": 10,
+              "scale": 0
+            },
+            {
+              "columnName": "facility",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "region",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "onTimePercent",
+              "dataType": "int",
+              "isNullable": true,
+              "precision": 10,
+              "scale": 0
+            },
+            {
+              "columnName": "shipments",
+              "dataType": "int",
+              "isNullable": true,
+              "precision": 10,
+              "scale": 0
+            },
+            {
+              "columnName": "exceptions",
+              "dataType": "int",
+              "isNullable": true,
+              "precision": 10,
+              "scale": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

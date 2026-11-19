@@ -1,0 +1,8 @@
+EVALUATE
+SUMMARIZECOLUMNS(
+    MonthlySales[region],
+    "Revenue", [Total Revenue],
+    "Orders", [Total Orders],
+    "AverageOrderValue", [Average order value]
+)
+ORDER BY MonthlySales[region]

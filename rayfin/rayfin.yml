@@ -1,0 +1,86 @@
+id: fabric-operations-hub
+name: fabric-operations-hub
+version: 1.0.0
+services:
+  storage:
+    enabled: true
+    path: packages/storage
+  functions:
+    enabled: true
+    path: packages/functions
+    buildCommand: npm run build
+    auth:
+      type: application
+  auth:
+    enabled: true
+    dynamicClaims:
+      enabled: true
+    fabric:
+      enabled: true
+      externalEntraExchange: true
+    password:
+      enabled: false
+    allowedRedirectUris:
+      - http://localhost:5173
+      - http://localhost:5174
+      - http://127.0.0.1:5174
+      - https://exact-oak-7b445da49c-westcentralus.webapp.msit.fabricapps.net
+  data:
+    enabled: true
+    path: packages/data
+    buildCommand: npm run build
+    dialect: mssql
+  staticHosting:
+    enabled: true
+    path: packages/frontend
+    folder: dist
+    buildCommand: npm run build:fabric
+    indexDocument: index.html
+    assetAccess: protected
+    embedded:
+      only: false
+secrets:
+  - name: FOUNDRY_ENDPOINT
+    description: Azure OpenAI resource root HTTPS endpoint; no key or path.
+  - name: FOUNDRY_DEPLOYMENT
+    description: Azure OpenAI model deployment name.
+  - name: FOUNDRY_API_KEY
+    description: Azure OpenAI resource API key; server-only.
+connectors:
+  - name: warehouse
+    config:
+      workspaceId: ${HUB_WORKSPACE_ID}
+      itemId: ${HUB_WAREHOUSE_ID}
+    auth:
+      type: application
+    operations:
+      - name: read
+    type: fabric-warehouse
+  - name: lakehouse
+    config:
+      workspaceId: ${HUB_WORKSPACE_ID}
+      itemId: ${HUB_LAKEHOUSE_ENDPOINT_ID}
+    auth:
+      type: application
+    operations:
+      - name: read
+    type: fabric-sqlanalytics
+  - name: inventory
+    config:
+      workspaceId: ${HUB_WORKSPACE_ID}
+      itemId: ${HUB_INVENTORY_ID}
+    auth:
+      type: application
+    operations:
+      - name: read
+    type: fabric-sqldatabase
+  - name: metrics
+    type: fabric-semanticmodel
+    config:
+      workspaceId: ${HUB_WORKSPACE_ID}
+      itemId: ${HUB_METRICS_ID}
+    auth:
+      type: delegated
+    version: "1"
+    operations:
+      - name: executeQuery
