@@ -3,6 +3,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Connection, Request } from 'tedious';
+import { waitForLakehouseSqlEndpoint } from './provision-lakehouse.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -215,10 +216,13 @@ if (!state.metrics.refreshed) {
   if (!state.metrics.refreshed) throw new Error('Model refresh timed out.');
   await save();
 }
+const lakehouseEndpointId = await waitForLakehouseSqlEndpoint(
+  () => request(`${workspace}/lakehouses/${lakehouse.id}`),
+);
 const bindings = {
   HUB_WORKSPACE_ID: workspaceId,
   HUB_WAREHOUSE_ID: warehouseItem.id,
-  HUB_LAKEHOUSE_ENDPOINT_ID: lakehouse.properties.sqlEndpointProperties.id,
+  HUB_LAKEHOUSE_ENDPOINT_ID: lakehouseEndpointId,
   HUB_INVENTORY_ID: sqlDatabase.id,
   HUB_METRICS_ID: metrics.id,
 };
