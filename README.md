@@ -73,6 +73,14 @@ Provisioning keeps IDs and completed seed markers in ignored `.provisioning\<wor
 
 The Lakehouse SQL analytics endpoint provisions separately from the Lakehouse item. Before writing connector bindings, provisioning rereads its metadata and waits for a successful status and endpoint ID (up to 60 checks, 10 seconds apart). A failed status stops immediately. If an earlier checkout stopped with `Missing provisioned binding HUB_LAKEHOUSE_ENDPOINT_ID`, update the checkout and rerun the same `deploy.ps1` command with `-Apply`; do not delete the workloads or saved provisioning state. If readiness times out, check `FabricOpsLakehouse`'s SQL analytics endpoint in Fabric before retrying.
 
+The endpoint can still need additional time before a connector can attach, even after its metadata reports successful provisioning. In testing, a Lakehouse connector failure with `400 Bad Request: Source attachment failed` succeeded on a later retry. The wrapper reports this as `Required connector lakehouse did not complete its generation path`; the rest of the app may already be deployed. Allow additional time, then run this from the same checkout:
+
+```powershell
+npx rayfin up connector apply --name lakehouse --verbose --json
+```
+
+After the connector succeeds, rerun the original `deploy.ps1` command with the same workspace GUID and `-Apply` to complete the remaining checks. Preserve the workloads and `.provisioning` state. If the attachment continues to fail, check the SQL analytics endpoint, source bindings, and permissions rather than assuming every attachment error is a readiness delay; retain the reported `RootActivityId` for service investigation.
+
 `rayfin\rayfin.yml` uses required `${HUB_*}` bindings rather than this deployment's IDs. Provisioning updates those bindings without overwriting authored connector schemas. Unset bindings fail closed. Shell environment variables override `rayfin\.env`; clear stale `HUB_*` shell overrides before switching workspaces. Do not rerun `connector add --yes` over the authored entities.
 
 Warehouse and Lakehouse metadata do not report primary keys; their entities are deliberately keyless and read-only. No foreign keys were reported, so no relationships were invented.
