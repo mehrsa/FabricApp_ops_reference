@@ -25,6 +25,7 @@ services:
       - http://localhost:5174
       - http://127.0.0.1:5174
       - https://exact-oak-7b445da49c-westcentralus.webapp.msit.fabricapps.net
+      - https://quail-edge-5b1c1c3c7d-westcentralus.webapp.msit.fabricapps.net
   data:
     enabled: true
     path: packages/data
@@ -75,10 +76,18 @@ connectors:
       - name: read
     type: fabric-sqldatabase
   - name: metrics
-    type: fabric-semanticmodel
     config:
       workspaceId: ${HUB_WORKSPACE_ID}
       itemId: ${HUB_METRICS_ID}
+    auth:
+      type: delegated
+    version: "1"
+    operations:
+      - name: executeQuery
+    type: fabric-semanticmodel
+  - name: fabriciq
+    type: fabriciqmcp
+    config: {}
     auth:
       type: delegated
     version: "1"
