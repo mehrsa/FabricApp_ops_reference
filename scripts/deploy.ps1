@@ -57,11 +57,11 @@ if ($LASTEXITCODE -ne 0) { throw $resultText }
 $result = $resultText | ConvertFrom-Json
 $resultText | Write-Host
 if ($result.status -ne 'success') { throw 'Deployment did not succeed.' }
-foreach ($name in @('warehouse', 'lakehouse', 'inventory', 'metrics')) {
+foreach ($name in @('warehouse', 'lakehouse', 'inventory', 'metrics', 'fabriciq')) {
     $generated = @($result.generate | Where-Object { $_.name -eq $name })
     if ($generated.Count -ne 1) { throw "Missing or ambiguous connector result for $name." }
     if ($generated[0].status -eq 'success') { continue }
-    if ($name -eq 'metrics' -and $generated[0].status -eq 'skipped' -and $generated[0].skipReason -eq 'non-graphql-connector') { continue }
+    if ($name -in @('metrics', 'fabriciq') -and $generated[0].status -eq 'skipped' -and $generated[0].skipReason -eq 'non-graphql-connector') { continue }
     throw "Required connector $name did not complete its generation path."
 }
 Invoke-Checked $node @($cli, 'up', 'storage', 'apply')

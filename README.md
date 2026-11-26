@@ -1,6 +1,6 @@
 # Fabric Operations Hub
 
-A working Rayfin 2.0.1 / Microsoft Fabric showcase: analytics plus an operational order workbench, private documents, custom-role administration, and a server-side Azure OpenAI assistant. All business records are explicitly synthetic.
+A working Rayfin 2.0.1 / Microsoft Fabric showcase: analytics plus an operational order workbench, private documents, custom-role administration, and a switchable Foundry / Fabric IQ assistant. All business records are explicitly synthetic.
 
 ## What runs where
 
@@ -13,9 +13,42 @@ A working Rayfin 2.0.1 / Microsoft Fabric showcase: analytics plus an operationa
 | Inventory watch | Native SQL Database connector; separate 16-row inventory database |
 | Document locker | Rayfin Storage in workload-managed OneLake; owner-only upload/download/list/delete, 10 MB limit |
 | Administration | Signed `appRole` claim from a trusted, parameterized `Memberships` SQL lookup |
-| AI assistant | Rayfin Function calls Azure OpenAI; grounding comes only from the caller-authorized operational records |
+| AI assistant: Foundry | Rayfin Function calls Azure OpenAI; grounding comes only from caller-authorized operational orders |
+| AI assistant: Fabric IQ | Native `fabriciqmcp` connector; delegated questions over the `FabricOpsMetrics` Power BI model |
 
-Each screen labels its underlying feature. Charts and tables use React/HTML/CSS, not the optional Fabric visuals packages. Eventhouse and Data Agent are intentionally excluded: both roles use Foundry only.
+Each screen labels its underlying feature. Charts and tables use React/HTML/CSS, not the optional Fabric visuals packages. Both app roles can select Foundry or Fabric IQ, subject to the selected provider's permissions and configuration. Eventhouse and published Fabric Data Agent integration are not included; Fabric IQ is a distinct managed connector.
+
+## Architecture
+
+The in-app **Architecture** page contains the connected SVG diagram, trust boundaries, and expandable authorization policies. This overview describes the same implementation, not live service health:
+
+```mermaid
+flowchart LR
+  Entra["Microsoft Entra ID"] --> Session["Signed Rayfin session<br/>subject + appRole"]
+  Session --> App["Protected React app<br/>AuthGate + provider selector"]
+
+  subgraph Fabric["Microsoft Fabric"]
+    Session
+    Data["Data API Builder<br/>owner/admin policies"] --> Orders["App-managed SQL<br/>WorkOrder + Memberships"]
+    GraphQL["Application-auth GraphQL connectors"] --> Warehouse["FabricOpsWarehouse"]
+    GraphQL --> Lakehouse["Lakehouse SQL endpoint"]
+    GraphQL --> Inventory["Separate inventory SQL database"]
+    DAX["Delegated DAX connector"] --> Metrics["FabricOpsMetrics<br/>Power BI semantic model"]
+    Storage["Owner-only Storage authorization"] --> OneLake["Workload-managed OneLake"]
+    Function["askAssistant Function"] -->|Caller-scoped read: max 100 orders| Orders
+    IQ["Native Fabric IQ MCP connector<br/>app-session BaaS route"] -->|Delegated AskPowerBI| Metrics
+  end
+
+  App --> Data
+  App --> GraphQL
+  App --> DAX
+  App --> Storage
+  App -->|Foundry selected| Function
+  App -->|Fabric IQ selected| IQ
+  Function -->|Question + authorized order snapshot| Foundry["External Azure OpenAI / Foundry<br/>server-side secrets"]
+```
+
+Analytics connectors run in parallel. Fabric IQ uses the same Power BI model as the analytics view, but receives neither operational orders nor private documents. Its delegated Power BI permissions are separate from `appRole` and order ownership. Only the Foundry route sends an authorized order snapshot to the separately configured Azure OpenAI resource. Responses return along their originating routes.
 
 ## Prerequisites
 
@@ -25,6 +58,7 @@ Each screen labels its underlying feature. Charts and tables use React/HTML/CSS,
 - A Fabric-capacity-backed workspace with Fabric Apps, SQL Database, Warehouse, Lakehouse, semantic models, and OneLake available. The provisioning account needs permission to create/seed these items, direct SQL access, and OneLake write access.
 - The target region must enable dynamic claims and the claims provider's `WithSql` access. Direct Entra exchanges additionally require the delegated `Item.Execute.All` scope; ordinary Azure CLI tokens may lack it.
 - The semantic-model owner needs the tenant/capacity permissions for query execution. App users need item Execute access, and source permissions where delegated access requires them.
+- Fabric IQ requires its managed backend adapter to be available in the target Fabric environment and the caller to have access to the selected Power BI model. Connector authoring alone does not prove either condition.
 
 Repository access alone cannot grant cloud, package-feed, SQL, or tenant permissions. Do not make ordinary app users workspace administrators to open the app; workspace/SQL administrators can bypass app-level row policies.
 
@@ -46,7 +80,7 @@ npx rayfin login
 
 The wrapper provisions `FabricOpsWarehouse`, `FabricOpsLakehouse`, `FabricOpsInventory`, and `FabricOpsMetrics`; writes their bindings into ignored `rayfin\.env`; runs typecheck, build, lint, tests and pack validators; previews the exact workspace; and publishes using `rayfin up --json`. It checks every connector generation result and applies storage twice, requiring a no-change second apply. It never uses `--force` or silently reuses an unrecorded same-named app.
 
-Warehouse, Lakehouse, and inventory must each report generation success. The semantic-model connector intentionally reports `skipped/non-graphql-connector` because it uses the native invocation route; verify it live through the dashboard before calling the deployment complete. The static visual validator has no Vega/DataGrid specs to inspect; actual HTML/CSS chart layout still requires browser checks.
+Warehouse, Lakehouse, and inventory must each report generation success. The semantic-model and Fabric IQ connectors intentionally report `skipped/non-graphql-connector` because they use native invocation routes; verify the former through the dashboard and the latter through the signed-in assistant before calling the deployment complete. The static visual validator has no Vega/DataGrid specs to inspect; actual HTML/CSS chart layout still requires browser checks.
 
 The CLI prints a protected hosting URL and a Fabric app link. Sign in, open **Order workbench**, and select **Seed my demo orders** for a personal eight-order portfolio.
 
@@ -81,7 +115,7 @@ npx rayfin up connector apply --name lakehouse --verbose --json
 
 After the connector succeeds, rerun the original `deploy.ps1` command with the same workspace GUID and `-Apply` to complete the remaining checks. Preserve the workloads and `.provisioning` state. If the attachment continues to fail, check the SQL analytics endpoint, source bindings, and permissions rather than assuming every attachment error is a readiness delay; retain the reported `RootActivityId` for service investigation.
 
-`rayfin\rayfin.yml` uses required `${HUB_*}` bindings rather than this deployment's IDs. Provisioning updates those bindings without overwriting authored connector schemas. Unset bindings fail closed. Shell environment variables override `rayfin\.env`; clear stale `HUB_*` shell overrides before switching workspaces. Do not rerun `connector add --yes` over the authored entities.
+The source connectors in `rayfin\rayfin.yml` use required `${HUB_*}` bindings rather than this deployment's IDs. Provisioning updates those bindings without overwriting authored connector schemas. Unset bindings fail closed. Shell environment variables override `rayfin\.env`; clear stale `HUB_*` shell overrides before switching workspaces. Do not rerun `connector add --yes` over the authored entities. The itemless Fabric IQ connector has no source binding; its assistant model GUID must be reviewed separately when changing workspaces, as described below.
 
 Warehouse and Lakehouse metadata do not report primary keys; their entities are deliberately keyless and read-only. No foreign keys were reported, so no relationships were invented.
 
@@ -107,9 +141,25 @@ Admin access reveals **Administration** and permits cross-owner operational read
 
 The row rules compile to database predicates enforced by the Rayfin data API, not browser filters or a separately installed SQL Server security policy. Direct privileged SQL access bypasses them. Ownership is not immutable: a direct client can transfer a row it already owns; the UI exposes only status/notes edits. Do not grant direct SQL access to untrusted app users.
 
-## Connect your existing Foundry model later
+## Use the AI assistant
 
-No Azure AI resource is provisioned. Until configured, the assistant returns **Configuration needed**, not a fabricated answer.
+Open **AI assistant**, then choose **Assistant provider**. Foundry remains the default; switching providers keeps their drafts and context separate.
+
+### Fabric IQ: governed Power BI data
+
+Select the **Fabric IQ** provider and try **What is total revenue by region?**, followed by **Which region has the highest revenue?** The current target is the verified synthetic `FabricOpsMetrics` model.
+
+The connector is itemless: `fabriciqmcp`, delegated auth, literal `executeQuery`, and `config: {}`. No direct Fabric IQ endpoint or credentials are configured. The existing authenticated Rayfin client invokes `<app API base>/connector-invoke/fabriciq`; the managed adapter resolves the upstream service. The model GUID is an explicit `AskPowerBI` argument, currently `metricsArtifactId` in `packages\frontend\src\components\assistant.tsx`. Before deploying to another workspace, verify its intended model and update that GUID; provisioning source bindings does not change this literal.
+
+Follow-ups preserve complete terminal tool results in the IQ history. **New conversation** clears that history. Conversations remain in page state only and are lost when leaving the assistant page or reloading. Progress is shown when supplied; **Stop response** requests cooperative cancellation and discards stale callbacks. The read-only service may still finish. Each service invocation has a five-minute timeout, not an overall task deadline.
+
+The UI presents the verified response envelope's `Answer` as untrusted text, with the full original response and references in a disclosure. Returned instructions, queries, and resource content are never executed. Permission, configuration, and tool failures are shown explicitly, without automatic retries. A schema-oriented request returned a non-retryable `InsufficientPrivileges` error during validation even though business queries succeeded; do not assume every model operation has the same permissions.
+
+The CLI's default `/__private/connectors/fabriciq/invoke` management probe is not the browser route: its `404` does not establish Fabric IQ unavailability. Validate using the signed-in app SDK. The CLI's `--transport deployed` selects the BaaS route, but needs an app-session token; ordinary `rayfin login` provides a Fabric token, not that session. Never paste or log tokens to work around this distinction.
+
+### Configure Foundry for operational orders
+
+No Azure AI resource is provisioned. Until configured, **Foundry** returns **Configuration needed**, not a fabricated answer. This does not disable Fabric IQ.
 
 After confirming the active Rayfin deployment, use masked prompts:
 
@@ -121,7 +171,7 @@ npx rayfin secret set FOUNDRY_API_KEY
 
 Use the Azure OpenAI resource root (for example `https://<resource>.openai.azure.com`), the **deployment name**, and its API key. The function uses the Azure OpenAI chat-completions API `2024-10-21`; the deployment must support that endpoint. Foundry project URLs and non-Azure inference endpoints are not accepted. Never paste the key into chat, frontend configuration, source files, command arguments, or a committed environment file.
 
-The read-only assistant retrieves at most 100 caller-authorized orders, sends no files, cites order numbers, limits response size, rejects endpoint redirects, and has no write tools. Operational text is untrusted context, not a security instruction. Model output must still be reviewed. A real model answer cannot be verified until all three secrets are configured.
+The read-only Foundry function retrieves at most 100 caller-authorized orders, sends no files or IQ history, cites order numbers, limits response size, rejects endpoint redirects, and has no write tools. Operational text is untrusted context, not a security instruction. Model output must still be reviewed. A real Foundry answer cannot be verified until all three secrets are configured.
 
 ## Validate the actual deployment
 
@@ -131,13 +181,16 @@ Static gates do not prove browser behavior. After deployment:
 2. Confirm all four analytics panels settle. Compare East revenue `$787,800` with the checked-in DAX query and provisioned demo rows. Check chart bars, currency, percentages, mobile layout, keyboard focus, and light/dark themes; inspect application console errors.
 3. Create an order, reload, edit status/notes, reload, delete, reload. A regular user must not read/update/delete another owner's row, create a row for another owner, or write memberships. Verify administrator cross-owner access separately.
 4. Upload a small test file, reload, list and download it, compare bytes, delete, and reload. Verify another real user cannot list/download/delete it; administrators do not bypass document ownership.
-5. Before Foundry setup, confirm **Configuration needed**. After setup, verify a grounded answer in both roles without another user's operational context leaking.
+5. With Foundry selected, confirm **Configuration needed** before setup. After setup, verify a grounded answer in both roles without another user's operational context leaking.
+6. Select Fabric IQ and verify a real model question and follow-up, provider switching without mixed context, full response/reference disclosures, **New conversation**, progress when supplied, and **Stop response**. Permission failures must remain explicit; no returned query should execute in the app. Use an authenticated app-session invocation, not a management-only CLI probe.
 
 ### Current deployment verification
 
 The requested workspace deployment passed typecheck, production build, lint, frontend tests, function contracts, and Foundry input/endpoint guard tests. Live SDK checks passed all four connectors, idempotent demo seeding, persistent operational CRUD across fresh authenticated sessions, exact-byte storage upload/download/delete, rejected forged-owner creation, rejected self-promotion, operator cross-owner denials, and administrator cross-owner operations. Storage apply reported no changes twice. Clean-browser protected hosting showed its Microsoft sign-in gate.
 
-Authenticated visual/browser checks were explicitly deferred by the owner. Successful Foundry inference remains deferred until model secrets are supplied. Do not interpret the service checks as proof of browser layout or a real model answer.
+The Fabric IQ update passed 134 tests plus typecheck, production build, lint, and applicable validators. Real authenticated browser checks against the deployed backend passed IQ discovery, business questions and follow-ups, isolated provider context, cancellation, Foundry's configuration-needed state, and exact 1440/390-width layouts. The updated architecture diagram, dark mode, session restoration, and disposable order create/reload/update/delete checks passed with no application console errors. Post-deploy IQ execution succeeded through the actual app-session BaaS route.
+
+Signed-in hosted-page and embedded-host browser checks remain explicitly deferred by the owner. The local authenticated frontend checks do not replace them. Successful Foundry inference remains deferred until model secrets are supplied.
 
 ## Development and cleanup
 
