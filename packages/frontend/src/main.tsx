@@ -9,10 +9,12 @@ import { createRoot } from 'react-dom/client';
 
 import { Root } from './Root';
 import { bootstrapAuth } from './services/rayfin-auth.service';
+import { initializeTelemetry } from './lib/telemetry';
 
 import './global.css';
 
 const rayfinAuthService = await bootstrapAuth();
+await initializeTelemetry();
 
 createRoot(document.getElementById('root')!).render(
   <Root rayfinAuthService={rayfinAuthService} />

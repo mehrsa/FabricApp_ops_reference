@@ -6,6 +6,7 @@ import { connectorConfig as lakehouseConfig, type LakehouseSchema } from '../../
 import { connectorConfig as inventoryConfig, type InventorySchema } from '../../../../rayfin/connectors/inventory/schema';
 import { connectorConfig as metricsConfig, type MetricsSchema } from '../../../../rayfin/connectors/metrics/schema';
 import { connectorConfig as fabriciqConfig, type FabriciqSchema } from '../../../../rayfin/connectors/fabriciq/schema';
+import { connectorConfig as healthConfig, type HealthSchema } from '../../../../rayfin/connectors/health/schema';
 
 export type AppConnectorsSchema = {
   warehouse: WarehouseSchema;
@@ -13,8 +14,9 @@ export type AppConnectorsSchema = {
   inventory: InventorySchema;
   metrics: MetricsSchema;
   fabriciq: FabriciqSchema;
+  health: HealthSchema;
 };
 export const connectorConfigs = {
-  warehouse: warehouseConfig, lakehouse: lakehouseConfig, inventory: inventoryConfig, metrics: metricsConfig, fabriciq: fabriciqConfig,
+  warehouse: warehouseConfig, lakehouse: lakehouseConfig, inventory: inventoryConfig, metrics: metricsConfig, fabriciq: fabriciqConfig, health: healthConfig,
 } satisfies ConnectorConfigs<AppConnectorsSchema>;
 export const connectorRuntimes: ConnectorsRuntime = { metrics: fabricSemanticModel(), fabriciq: fabricIqMcp() };

@@ -139,7 +139,7 @@ export function Assistant() {
         {isIq && <button className="secondary-button" disabled={busy || messages.length === 0} onClick={() => { setMessages([]); setError(''); setNotice('A new Fabric IQ conversation is ready.'); }}>New conversation</button>}
       </div>
       <p className="mb-500 leading-400 text-muted-foreground">{isIq
-        ? 'Ask FabricOpsMetrics questions using your delegated Power BI access. This model contains synthetic demo data. Its permissions are separate from operational order ownership; no order or document context is sent to Fabric IQ.'
+        ? 'Ask about regional revenue and sales performance using your delegated Power BI access. Model permissions are separate from operational order ownership; no order or document context is sent to Fabric IQ.'
         : 'Grounded in the operational orders your current identity can read. The function retrieves data server-side; your browser cannot supply another user\'s context. Fabric IQ model conversations are kept separate.'}</p>
       <form onSubmit={ask} className="grid gap-400"><label>Your question<textarea className="leading-500" value={question} onChange={event => setQuestions(current => ({ ...current, [provider]: event.target.value }))} maxLength={isIq ? 20000 : 2000} rows={5} required disabled={busy} /></label>
         <div className="flex flex-wrap items-center justify-between gap-300"><span className="flex items-center gap-200 text-200 text-muted-foreground"><ShieldCheck aria-hidden="true" className="icon-size-200 text-primary" />{isIq ? 'Read-only · FabricOpsMetrics model' : 'Read-only · authorized orders only'}</span>

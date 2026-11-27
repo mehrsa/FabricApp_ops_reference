@@ -40,6 +40,8 @@ services:
     assetAccess: protected
     embedded:
       only: false
+  telemetry:
+    enabled: true
 secrets:
   - name: FOUNDRY_ENDPOINT
     description: Azure OpenAI resource root HTTPS endpoint; no key or path.
@@ -86,10 +88,19 @@ connectors:
       - name: executeQuery
     type: fabric-semanticmodel
   - name: fabriciq
-    type: fabriciqmcp
     config: {}
     auth:
       type: delegated
     version: "1"
     operations:
       - name: executeQuery
+    type: fabriciqmcp
+  - name: health
+    type: fabric-sqlanalytics
+    config:
+      workspaceId: 4487f23b-acbd-4281-9f4c-0b12c4a76c7c
+      itemId: a8dc8aea-c40e-4c96-ab79-26e8b30b4ec9
+    auth:
+      type: application
+    operations:
+      - name: read

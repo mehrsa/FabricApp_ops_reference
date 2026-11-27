@@ -9,6 +9,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 
 import App from './App.tsx';
 import { ErrorFallback } from './ErrorFallback';
+import { recordAppSignal } from './lib/telemetry';
 import { AuthGate } from './components/auth-gate.component';
 import { ThemeContext } from './hooks/theme.context';
 import { AuthProvider } from './hooks/use-auth';
@@ -24,7 +25,7 @@ export function Root({
 
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme }}>
-      <ErrorBoundary FallbackComponent={ErrorFallback}>
+      <ErrorBoundary FallbackComponent={ErrorFallback} onError={() => recordAppSignal('app.render', false)}>
         <AuthProvider rayfinAuthService={rayfinAuthService}>
           <AuthGate>
             <App />
