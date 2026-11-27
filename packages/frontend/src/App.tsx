@@ -14,12 +14,12 @@ import { Failure, Feature, Loading, Panel } from '@/components/feature';
 const Health = lazy(() => import('@/components/health').then(module => ({ default: module.Health })));
 
 const pages = [
-  { id: 'overview', label: 'Operating picture', icon: ChartNoAxesCombined, section: 'Workspace', description: 'Review Contoso’s regional sales, depot fulfillment, and component stock before planning the day.' },
-  { id: 'orders', label: 'Order workbench', icon: Boxes, section: 'Workspace', description: 'Coordinate customer orders for industrial components. Save status and notes from intake to dispatch.' },
-  { id: 'files', label: 'Document locker', icon: FilesIcon, section: 'Workspace', description: 'Keep your delivery instructions and supporting documents in a private locker, separate from orders.' },
-  { id: 'assistant', label: 'AI assistant', icon: MessageSquare, section: 'Workspace', description: 'Ask about authorized customer orders with Foundry, or shared sales performance with Fabric IQ.' },
-  { id: 'features', label: 'Feature map', icon: Database, section: 'Reference', description: 'Explore Contoso’s team workflows, connected services, and access policies.' },
-  { id: 'architecture', label: 'Architecture', icon: Network, section: 'Reference', description: 'Trace Contoso’s workflows from Microsoft sign-in to their data sources and authorization boundaries.' },
+  { id: 'overview', label: 'Operating picture', icon: ChartNoAxesCombined, accent: 'teal', section: 'Workspace', description: 'Review Contoso’s regional sales, depot fulfillment, and component stock before planning the day.' },
+  { id: 'orders', label: 'Order workbench', icon: Boxes, accent: 'blue', section: 'Workspace', description: 'Coordinate customer orders for industrial components. Save status and notes from intake to dispatch.' },
+  { id: 'files', label: 'Document locker', icon: FilesIcon, accent: 'amber', section: 'Workspace', description: 'Keep your delivery instructions and supporting documents in a private locker, separate from orders.' },
+  { id: 'assistant', label: 'AI assistant', icon: MessageSquare, accent: 'violet', section: 'Workspace', description: 'Ask about authorized customer orders with Foundry, or shared sales performance with Fabric IQ.' },
+  { id: 'features', label: 'Feature map', icon: Database, accent: 'blue', section: 'Reference', description: 'Explore Contoso’s team workflows, connected services, and access policies.' },
+  { id: 'architecture', label: 'Architecture', icon: Network, accent: 'violet', section: 'Reference', description: 'Trace Contoso’s workflows from Microsoft sign-in to their data sources and authorization boundaries.' },
 ];
 const features = [
   ['Order workbench', 'Rayfin Data + Fabric SQL Database', 'Order coordinators create customer orders and save status/notes. Operators work on their own records; signed administrators can read, update, and delete across owners.'],
@@ -71,7 +71,7 @@ function Hub() {
             <p className="mb-300 hidden px-300 font-monospace text-200 uppercase tracking-widest text-rail-muted lg:block">{section}</p>
             <div className="contents lg:grid lg:gap-100">{pages.filter(item => item.section === section).map(item => <button key={item.id} aria-current={page === item.id ? 'page' : undefined}
               className={`flex min-h-control items-center gap-300 rounded-xl px-300 py-300 text-left font-medium transition-colors ${page === item.id ? 'bg-rail-active text-rail-active-foreground' : 'text-rail-muted hover:bg-rail-foreground/10 hover:text-rail-foreground'}`}
-              onClick={() => navigate(item.id)}><item.icon aria-hidden="true" className="icon-size-300 shrink-0" /><span className="flex-1">{item.label}</span>{page === item.id && <ChevronRight aria-hidden="true" className="hidden icon-size-200 lg:block" />}</button>)}</div>
+              onClick={() => navigate(item.id)}><item.icon aria-hidden="true" data-accent={item.accent} className="nav-accent accent-scope icon-size-300 shrink-0" /><span className="flex-1">{item.label}</span>{page === item.id && <ChevronRight aria-hidden="true" className="hidden icon-size-200 lg:block" />}</button>)}</div>
           </div>)}
           {admin && <button aria-current={page === 'admin' ? 'page' : undefined} className={`flex min-h-control items-center gap-300 rounded-xl px-300 py-300 text-left font-medium ${page === 'admin' ? 'bg-rail-active text-rail-active-foreground' : 'text-rail-muted hover:bg-rail-foreground/10'}`} onClick={() => navigate('admin')}><ShieldCheck aria-hidden="true" className="icon-size-300" />Administration</button>}
         </nav>
@@ -94,10 +94,10 @@ function Hub() {
             <button className="secondary-button" onClick={() => void getRayfinClient().then(client => client.auth.signOut())}><LogOut aria-hidden="true" className="icon-size-200" />Sign out</button>
           </div>
         </header>
-      <main id="main-content" tabIndex={-1} className="min-w-0 px-400 py-600 md:px-800 md:py-800 xl:px-1000">
+      <main id="main-content" tabIndex={-1} data-accent={activePage?.accent ?? 'teal'} className="accent-scope min-w-0 px-400 py-600 md:px-800 md:py-800 xl:px-1000">
         <div className="mb-800 flex flex-wrap items-end justify-between gap-500">
           <div>
-            <p className="mb-300 flex items-center gap-300 font-monospace text-200 uppercase tracking-widest text-primary"><span aria-hidden="true" className="h-100 w-600 bg-primary" />{activePage?.section || 'Administration'} / {String(pages.findIndex(item => item.id === page) + 1 || 7).padStart(2, '0')}</p>
+            <p className="accent-icon mb-300 flex items-center gap-300 font-monospace text-200 uppercase tracking-widest"><span aria-hidden="true" className="accent-dot h-100 w-600" />{activePage?.section || 'Administration'} / {String(pages.findIndex(item => item.id === page) + 1 || 7).padStart(2, '0')}</p>
             <h1 className="font-heading text-hero-800 leading-hero-800 font-semibold tracking-tight md:text-hero-900 md:leading-hero-900">{page === 'admin' ? 'Health you can inspect.' : activePage?.label}</h1>
             <p className="mt-300 max-w-2xl text-400 leading-500 text-muted-foreground">{page === 'admin' ? 'Inspect the health of Contoso’s application, not its depots or orders, and review your signed administrator permissions.' : activePage?.description}</p>
           </div>
@@ -111,8 +111,8 @@ function Hub() {
         {page === 'architecture' && <Architecture />}
         {page === 'features' && <Panel title="How Contoso uses this app" feature="Workflows and capabilities">
           <p className="mb-500 leading-400 text-muted-foreground">Contoso’s operations span field sensors, control panels, gateways, and power modules across North, South, East, and West regions. Order coordinators manage customer work, sales leads review regional performance, and supply and dispatch teams inspect stock and depot reports.</p>
-          <div className="grid gap-500 md:grid-cols-2">{features.map(([name, feature, description], index) => <article key={name} className="rounded-xl border bg-background/50 p-500">
-            <div className="mb-400 flex items-center justify-between"><span className="font-monospace text-200 text-primary">{String(index + 1).padStart(2, '0')}</span><Database aria-hidden="true" className="icon-size-300 text-muted-foreground" /></div>
+          <div className="grid gap-500 md:grid-cols-2">{features.map(([name, feature, description], index) => <article key={name} data-accent={['blue', 'violet', 'teal', 'amber'][index % 4]} className="accent-scope accent-panel rounded-xl border bg-background/50 p-500">
+            <div className="mb-400 flex items-center justify-between"><span className="accent-icon font-monospace text-200">{String(index + 1).padStart(2, '0')}</span><Database aria-hidden="true" className="accent-icon icon-size-300" /></div>
             <h3 className="mb-300 font-heading text-400 font-semibold">{name}</h3><Feature>{feature}</Feature><p className="mt-400 leading-400 text-muted-foreground">{description}</p>
           </article>)}</div><p className="mt-500 text-200 text-muted-foreground">Operational edits do not update the separate analytics datasets; documents are not order attachments; AI does not execute actions. Eventhouse and Fabric Data Agent are not included. Fabric IQ is a separate managed connector. Repo access does not grant cloud permissions.</p>
           <p className="mt-400 break-all text-200 text-muted-foreground">Your Rayfin subject for trusted role administration: <code>{session?.user?.id}</code></p>

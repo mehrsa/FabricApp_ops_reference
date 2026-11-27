@@ -3,12 +3,12 @@ import { Inbox, LoaderCircle, TriangleAlert } from 'lucide-react';
 
 export function Feature({ children }: { children: ReactNode }) {
   return <span className="inline-flex max-w-full items-center gap-200 rounded-full border bg-background px-300 py-100 text-200 leading-200 font-medium text-muted-foreground">
-    <span aria-hidden="true" className="h-100 w-100 shrink-0 rounded-full bg-primary" />{children}
+    <span aria-hidden="true" className="accent-dot h-100 w-100 shrink-0 rounded-full" />{children}
   </span>;
 }
 
-export function Panel({ title, feature, children }: { title: string; feature: string; children: ReactNode }) {
-  return <section className="flex h-full min-w-0 flex-col rounded-2xl border bg-card shadow-panel">
+export function Panel({ title, feature, children, accent = 'teal' }: { title: string; feature: string; children: ReactNode; accent?: 'teal' | 'blue' | 'amber' | 'violet' }) {
+  return <section className="accent-scope accent-panel flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-panel" data-accent={accent}>
     <div className="flex flex-wrap items-center justify-between gap-300 border-b px-500 py-500 md:px-600">
       <h2 className="font-heading text-500 leading-500 font-semibold tracking-tight">{title}</h2><Feature>{feature}</Feature>
     </div><div className="flex-1 p-500 md:p-600">{children}</div>

@@ -3,6 +3,7 @@ import { getRayfinClient } from '@/lib/rayfin-client';
 import { useResource } from '@/hooks/use-resource';
 import query from '@/queries/overview.dax?raw';
 import { EmptyState, Failure, Loading, Panel } from './feature';
+import { OperationsNetwork } from './operations-network';
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 
@@ -30,20 +31,17 @@ export function Overview() {
   }));
   const maximum = Math.max(1, ...months.map(row => row.revenue));
   return <div className="grid min-w-0 grid-cols-1 gap-600">
-    <Panel title="Contoso at a glance" feature="Industrial components and distribution">
-      <p className="leading-400 text-muted-foreground">Contoso supplies field sensors, control panels, gateways, and power modules to industrial customers across four regions. Use these shared reports to review sales, depot performance, and stock; use Order workbench to coordinate your own customer orders.</p>
-      <p className="mt-300 text-200 text-muted-foreground">Orders, analytics, and inventory use separate data sources. Editing an order does not update these reports or reserve inventory.</p>
-    </Panel>
+    <OperationsNetwork />
     <div className="grid grid-cols-1 gap-600 xl:grid-cols-3">
-      <div className="order-2"><Panel title="Revenue by region" feature="Semantic model · governed DAX">
+      <div className="order-2"><Panel title="Revenue by region" feature="Semantic model · governed DAX" accent="violet">
         {semantic.error ? <Failure message={semantic.error} /> : !semantic.data ? <Loading>Connecting to the semantic model...</Loading> :
-          <div className="space-y-600">{semantic.data.map(row => <div key={row.region}>
+          <div className="regional-revenue space-y-600">{semantic.data.map(row => <div key={row.region}>
             <div className="mb-200 flex flex-wrap items-baseline justify-between gap-200 text-300"><span className="font-medium">{row.region}</span><strong className="font-numeric text-500 tabular-nums tracking-tight">{money.format(row.revenue)}</strong></div>
             <meter className="w-full" min={0} max={Math.max(...(semantic.data?.map(value => value.revenue) || []), 1)} value={row.revenue} aria-label={`${row.region} revenue`} />
             <p className="mt-200 text-200 leading-300 text-muted-foreground">{row.orders.toLocaleString()} orders · {money.format(row.average)} average</p>
           </div>)}{semantic.data.length === 0 && <EmptyState title="No model rows returned.">Regional revenue will appear when the model returns data.</EmptyState>}</div>}
       </Panel></div>
-      <div className="order-1 xl:col-span-2"><Panel title="The annual operating picture" feature="Warehouse connector · read-only">
+      <div className="order-1 xl:col-span-2"><Panel title="The annual operating picture" feature="Warehouse connector · read-only" accent="blue">
         {sales.error ? <Failure message={sales.error} /> : !sales.data ? <Loading>Reading warehouse...</Loading> : !months.length ? <EmptyState title="No warehouse rows returned.">Monthly revenue will appear when the warehouse returns data.</EmptyState> :
           <div>
             <div className="mb-600 flex flex-wrap items-end justify-between gap-300">
@@ -64,7 +62,7 @@ export function Overview() {
       </Panel></div>
     </div>
     <div className="grid grid-cols-1 gap-600 xl:grid-cols-2">
-      <Panel title="Fulfillment pulse" feature="Lakehouse SQL endpoint · Delta tables">
+      <Panel title="Fulfillment pulse" feature="Lakehouse SQL endpoint · Delta tables" accent="amber">
         {fulfillment.error ? <Failure message={fulfillment.error} /> : !fulfillment.data ? <Loading>Reading Lakehouse...</Loading> :
           <div className="overflow-auto"><table className="data-table"><thead><tr><th>Facility</th><th>Region</th><th>On time</th><th>Exceptions</th></tr></thead>
             <tbody>{fulfillment.data.map(row => <tr key={row.id}><td className="font-medium">{row.facility}</td><td className="text-muted-foreground">{row.region}</td><td className="font-numeric tabular-nums">{row.onTimePercent}%</td><td className="font-numeric tabular-nums">{row.exceptions}</td></tr>)}</tbody></table>
