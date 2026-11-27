@@ -17,7 +17,7 @@ export function Files() {
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Storage request failed.'); }
     finally { setBusy(false); }
   }
-  return <Panel title="Private document locker" feature="Rayfin Storage · owner-scoped policy">
+  return <Panel title="Private document locker" feature="Rayfin Storage · owner-scoped policy" accent="amber">
     <p className="mb-500 text-muted-foreground">Upload delivery instructions, invoices, or proof-of-delivery documents. Each user can list and download only their own files, including administrators. Maximum file size: 10 MB.</p>
     <div className="mb-600 grid gap-500 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-500 md:grid-cols-2 md:p-600">
       <div className="flex items-start gap-400"><span className="rounded-xl bg-card p-300 text-primary"><FileUp aria-hidden="true" className="icon-size-400" /></span><div>

@@ -128,7 +128,7 @@ export function Assistant() {
   }
 
   return <div className="grid min-w-0 items-start gap-600 xl:grid-cols-3">
-    <div className="min-w-0 xl:col-span-2"><Panel title={isIq ? 'Ask your governed data' : 'Ask the operations desk'} feature={isIq ? 'Fabric IQ · delegated Power BI access' : 'Foundry · trusted server-side function'}>
+    <div className="min-w-0 xl:col-span-2"><Panel title={isIq ? 'Ask your governed data' : 'Ask the operations desk'} feature={isIq ? 'Fabric IQ · delegated Power BI access' : 'Foundry · trusted server-side function'} accent="violet">
       <div className="mb-500 flex flex-wrap items-end justify-between gap-400">
         <label className="w-full min-w-0 sm:w-auto sm:flex-1">Assistant provider
           <select value={provider} onChange={event => switchProvider(event.target.value as Provider)}>
@@ -179,7 +179,7 @@ export function Assistant() {
         {result.truncated && <p className="mt-300 text-200">Context is limited to the first 100 authorized orders. This is not a full-portfolio analysis.</p>}
       </div>}
     </Panel></div>
-    <Panel title="A clear trust boundary" feature={isIq ? 'Delegated model permissions' : 'RLS + secrets'}>
+    <Panel title="A clear trust boundary" feature={isIq ? 'Delegated model permissions' : 'RLS + secrets'} accent="violet">
       <ol className="space-y-500 border-l border-primary/25 pl-500 text-300"><li><p className="mb-200 font-monospace text-200 text-primary">01 / IDENTITY</p><strong>Your identity</strong><p className="mt-200 leading-400 text-muted-foreground">Fabric signs you in. Server-issued custom claims determine your app role.</p></li>
         <li><p className="mb-200 font-monospace text-200 text-primary">02 / CONTEXT</p><strong>{isIq ? 'Governed Power BI model' : 'Authorized context'}</strong><p className="mt-200 leading-400 text-muted-foreground">{isIq ? 'FabricOpsMetrics access follows your Power BI permissions, not the appRole claim or order ownership. Provider histories never mix.' : 'The function uses your Rayfin token. Row policies run before records reach the model.'}</p></li>
         <li><p className="mb-200 font-monospace text-200 text-primary">03 / MODEL</p><strong>{isIq ? 'Managed Fabric IQ' : 'Azure OpenAI'}</strong><p className="mt-200 leading-400 text-muted-foreground">{isIq ? 'The native connector uses your authenticated app session. Fabric resolves the upstream service; no direct endpoint or model credentials are configured in the browser.' : 'Endpoint, deployment name, and API key stay in server-side Rayfin secrets.'}</p></li>
