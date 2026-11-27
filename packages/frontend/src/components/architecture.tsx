@@ -13,7 +13,7 @@ const paths = [
       ['Data API Builder', 'Server-side policies check the signed subject and appRole on each operation.'],
       ['App-managed Fabric SQL Database', 'WorkOrder records and Memberships entitlements. Separate from the inventory source.'],
     ],
-    boundary: 'Operators access their own orders. Admins can read, update, and delete across owners; creation still requires the current user as owner. The seedMyOrders function seeds personal demo orders through the caller-scoped Data client. Memberships have no browser write permission.',
+    boundary: 'Operators access their own orders. Admins can read, update, and delete across owners; creation still requires the current user as owner. The seedMyOrders function initializes personal starter orders through the caller-scoped Data client. Memberships have no browser write permission.',
   },
   {
     id: '02',
@@ -21,7 +21,7 @@ const paths = [
     icon: Layers,
     identity: 'Application / delegated',
     steps: [
-      ['Operating picture', 'Typed connectors read four independently provisioned demo sources.'],
+      ['Operating picture', 'Typed connectors read four independently provisioned data sources.'],
     ],
     branches: [
       ['warehouse · application auth', 'GraphQL → FabricOpsWarehouse → MonthlySales.'],
@@ -98,7 +98,7 @@ function ArchitectureDiagram() {
     </div>
     <div className="overflow-x-auto p-300 md:p-500" tabIndex={0} role="region" aria-label="Architecture diagram; scroll horizontally on smaller screens">
       <svg viewBox="0 0 1160 1312" className="architecture-canvas w-full font-base" role="img" aria-labelledby={`${id}-title ${id}-description`}>
-        <title id={`${id}-title`}>Fabric Operations Hub architecture flow</title>
+        <title id={`${id}-title`}>Contoso Operations architecture flow</title>
         <desc id={`${id}-description`}>Microsoft Entra ID authenticates the protected React app. A signed Rayfin session includes appRole from Memberships. The app branches into four service paths: order workbench through Data API Builder to an app-managed SQL database; shared analytics through parallel GraphQL and delegated DAX connectors to four independent sources; private documents through owner-scoped Storage to OneLake; and an AI assistant with two selectable routes. Foundry uses a caller-scoped Function and authorized WorkOrder snapshot to an external Azure OpenAI model. Fabric IQ uses the native delegated connector to question the same FabricOpsMetrics Power BI model shown in analytics, without receiving operational orders or files. Arrows show outgoing requests; responses return on the same routes. The dashed Fabric boundary separates the browser from server authorization, and the Foundry model sits outside Fabric.</desc>
         <defs>
           <marker id={arrow} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" className="fill-primary" /></marker>
@@ -132,7 +132,7 @@ function ArchitectureDiagram() {
 
         {flow('M20 560 H48', 'Authenticated app to operating picture')}
         {flow('M308 560 H368', 'Operating picture to parallel connectors')}
-        <DiagramNode x={48} y={508} kind="screen" icon={Layers} title="Operating picture" lines={['02 / Shared analytics', 'Four read-only demo sources']} />
+        <DiagramNode x={48} y={508} kind="screen" icon={Layers} title="Operating picture" lines={['02 / Shared analytics', 'Four read-only data sources']} />
         <DiagramNode x={368} y={508} width={300} height={144} icon={Layers} title="Parallel connectors" lines={['GraphQL: application auth', 'executeQuery: delegated DAX', 'Separate routes, never a chain']} />
         <path d="M668 560 H738 M738 530 V834" className="fill-none stroke-primary" strokeWidth="2" />
         {flow('M738 530 H800', 'GraphQL connector to Warehouse')}
@@ -187,7 +187,7 @@ export function Architecture() {
         <h2 id="architecture-entry" className="font-heading text-500 font-semibold">One authenticated entry. Four service paths.</h2>
         <Feature>Architecture reference · not live health</Feature>
       </div>
-      <p className="mb-500 leading-400 text-muted-foreground">Read from entry to service to durable source. This map describes the implemented application, not the current availability of a deployment. All business records are synthetic.</p>
+      <p className="mb-500 leading-400 text-muted-foreground">Read from entry to service to durable source. This map describes the application’s service routes and authorization boundaries, not its current availability.</p>
       <ArchitectureDiagram />
     </section>
 
@@ -233,8 +233,8 @@ export function Architecture() {
       <ol className="grid gap-500 md:grid-cols-3">
         <li>
           <CloudUpload aria-hidden="true" className="mb-300 icon-size-400 text-primary" />
-          <h3 className="mb-200 font-heading text-400 font-semibold">1. Provision demo sources</h3>
-          <p className="leading-400 text-muted-foreground">The provisioning script creates or reuses FabricOpsWarehouse, FabricOpsLakehouse, FabricOpsInventory, and FabricOpsMetrics; seeds synthetic data; and writes source bindings. The model has its own imported demo data, not a live Warehouse connection.</p>
+          <h3 className="mb-200 font-heading text-400 font-semibold">1. Provision data sources</h3>
+          <p className="leading-400 text-muted-foreground">The provisioning script creates or reuses FabricOpsWarehouse, FabricOpsLakehouse, FabricOpsInventory, and FabricOpsMetrics; initializes source data; and writes bindings. The model uses its own imported dataset, not a live Warehouse connection.</p>
         </li>
         <li>
           <ShieldCheck aria-hidden="true" className="mb-300 icon-size-400 text-primary" />

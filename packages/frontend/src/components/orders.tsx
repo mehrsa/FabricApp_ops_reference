@@ -71,12 +71,12 @@ export function Orders({ admin }: { admin: boolean }) {
             <td className="text-muted-foreground">{order.region}</td><td><span className={`whitespace-nowrap rounded-full px-300 py-100 text-200 font-medium ${statusStyles[order.status] || 'bg-muted text-foreground'}`}>{order.status}</span></td><td className="whitespace-nowrap font-numeric tabular-nums">${Number(order.amount).toLocaleString()}</td>
             <td><button className="inline-flex min-h-control items-center gap-100 rounded-lg px-200 font-medium text-primary hover:bg-primary/10" disabled={busy} onClick={() => setSelected({ ...order, createdAt: new Date(order.createdAt) })}>Open<ArrowUpRight aria-hidden="true" className="icon-size-200" /></button></td>
           </tr>)}</tbody></table></div>
-        {resource.data?.items.length === 0 && <EmptyState title="No authorized orders yet.">Create one or seed your demo portfolio.</EmptyState>}
+        {resource.data?.items.length === 0 && <EmptyState title="No authorized orders yet.">Create an order or initialize your portfolio.</EmptyState>}
         <div className="mt-500 flex flex-wrap gap-300 border-t pt-500">
           <button className="secondary-button" disabled={busy} onClick={() => void action(async () => {
             const result = await (await getRayfinClient()).functions.seedMyOrders.invoke();
-            setMessage(`${result.created} demo orders created.`);
-          }, 'Demo portfolio is ready. Existing orders were preserved.')}>Seed my demo orders</button>
+            setMessage(`${result.created} starter orders created.`);
+          }, 'Your order portfolio is ready. Existing orders were preserved.')}>Initialize my orders</button>
           <button className="secondary-button" disabled={!cursor || busy} onClick={() => setCursor(undefined)}>First page</button>
           <button className="secondary-button" disabled={!resource.data?.hasNextPage || busy} onClick={() => setCursor(resource.data?.endCursor)}>Next page</button>
         </div>

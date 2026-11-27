@@ -93,7 +93,7 @@ export function AuthGate({ children }: AuthGateProps) {
       <div className="flex min-h-screen items-center justify-center bg-background p-600 font-base">
         <div className="w-full max-w-md rounded-2xl border bg-card p-800 shadow-panel">
           <p className="mb-300 font-monospace text-200 font-semibold uppercase tracking-wider text-primary">
-            Fabric Operations Hub
+            Contoso Operations
           </p>
           <h2 className="mb-300 font-heading text-500 font-semibold text-card-foreground">
             Couldn't sign you in
@@ -110,12 +110,12 @@ export function AuthGate({ children }: AuthGateProps) {
         <div className="w-full max-w-md overflow-hidden rounded-2xl border bg-card shadow-panel">
           <div className="bg-rail p-800 text-rail-foreground">
             <Activity aria-hidden="true" className="mb-500 icon-size-600 text-rail-active" />
-            <p className="font-heading text-hero-700 leading-hero-700 font-semibold">A clearer view.<br />A better next move.</p>
-            <p className="mt-300 text-300 text-rail-muted">Operational intelligence, connected.</p>
+            <p className="font-heading text-hero-700 leading-hero-700 font-semibold">From component<br />to customer.</p>
+            <p className="mt-300 text-300 text-rail-muted">Your workspace for customer orders and operational insights.</p>
           </div>
           <div className="p-600 md:p-800">
           <p className="mb-300 font-monospace text-200 font-medium uppercase tracking-wider text-primary">
-            Fabric Operations Hub
+            Contoso Operations
           </p>
           <h2 className="mb-300 font-heading text-600 font-semibold text-card-foreground">
             {error ? "Couldn't sign you in automatically" : 'Welcome back'}
@@ -126,7 +126,7 @@ export function AuthGate({ children }: AuthGateProps) {
             </p>
           ) : (
             <p className="mb-600 text-300 leading-400 text-muted-foreground">
-              Sign in with your Microsoft account to open this Fabric app.
+              Sign in with your Microsoft account to access Contoso Operations.
             </p>
           )}
           <button

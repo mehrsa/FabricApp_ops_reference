@@ -1,0 +1,16 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "width": "container",
+  "height": "container",
+  "mark": { "type": "line", "point": true },
+  "encoding": {
+    "x": { "field": "bucket", "type": "temporal", "scale": { "type": "utc" }, "axis": { "title": "UTC · 15-minute buckets" } },
+    "y": { "field": "count", "type": "quantitative", "axis": { "title": "Stored request records", "tickMinStep": 1 } },
+    "color": { "field": "series", "type": "nominal", "legend": { "title": null } },
+    "tooltip": [
+      { "field": "bucket", "type": "temporal", "timeUnit": "utcyearmonthdatehoursminutes", "title": "Bucket (UTC)", "format": "%Y-%m-%d %H:%M" },
+      { "field": "series", "type": "nominal", "title": "Measure" },
+      { "field": "count", "type": "quantitative", "title": "Records", "format": ",d" }
+    ]
+  }
+}

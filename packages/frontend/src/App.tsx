@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { Activity, Boxes, ChartNoAxesCombined, ChevronRight, Database, Files as FilesIcon, LogOut, Menu, MessageSquare, Moon, Network, ShieldCheck, Sun, X } from 'lucide-react';
 import { getRayfinClient } from '@/lib/rayfin-client';
 import { useAuth } from '@/hooks/auth.context';
@@ -9,25 +9,28 @@ import { Orders } from '@/components/orders';
 import { Files } from '@/components/files';
 import { Assistant } from '@/components/assistant';
 import { Architecture } from '@/components/architecture';
-import { Failure, Feature, Panel } from '@/components/feature';
+import { Failure, Feature, Loading, Panel } from '@/components/feature';
+
+const Health = lazy(() => import('@/components/health').then(module => ({ default: module.Health })));
 
 const pages = [
-  { id: 'overview', label: 'Operating picture', icon: ChartNoAxesCombined, section: 'Workspace', description: 'A wider view of performance. A clearer view of what comes next.' },
-  { id: 'orders', label: 'Order workbench', icon: Boxes, section: 'Workspace', description: 'Keep orders moving, from the first request to dispatch.' },
-  { id: 'files', label: 'Document locker', icon: FilesIcon, section: 'Workspace', description: 'The right documents, in a space that belongs to you.' },
-  { id: 'assistant', label: 'AI assistant', icon: MessageSquare, section: 'Workspace', description: 'Choose an order perspective or ask your governed Power BI data.' },
-  { id: 'features', label: 'Feature map', icon: Database, section: 'Reference', description: 'Understand the services behind every experience.' },
-  { id: 'architecture', label: 'Architecture', icon: Network, section: 'Reference', description: 'From sign-in to durable data, with every trust boundary in view.' },
+  { id: 'overview', label: 'Operating picture', icon: ChartNoAxesCombined, section: 'Workspace', description: 'Review Contoso’s regional sales, depot fulfillment, and component stock before planning the day.' },
+  { id: 'orders', label: 'Order workbench', icon: Boxes, section: 'Workspace', description: 'Coordinate customer orders for industrial components. Save status and notes from intake to dispatch.' },
+  { id: 'files', label: 'Document locker', icon: FilesIcon, section: 'Workspace', description: 'Keep your delivery instructions and supporting documents in a private locker, separate from orders.' },
+  { id: 'assistant', label: 'AI assistant', icon: MessageSquare, section: 'Workspace', description: 'Ask about authorized customer orders with Foundry, or shared sales performance with Fabric IQ.' },
+  { id: 'features', label: 'Feature map', icon: Database, section: 'Reference', description: 'Explore Contoso’s team workflows, connected services, and access policies.' },
+  { id: 'architecture', label: 'Architecture', icon: Network, section: 'Reference', description: 'Trace Contoso’s workflows from Microsoft sign-in to their data sources and authorization boundaries.' },
 ];
 const features = [
-  ['Order workbench', 'Rayfin Data + Fabric SQL Database', 'Persistent create, read, update, and delete. Server-side owner_id policies; appRole=admin can access all owners.'],
-  ['Revenue by region', 'Native semantic-model connector', 'Delegated DAX queries use the model’s Total Revenue, Total Orders, and Average order value measures.'],
-  ['Annual revenue chart', 'Native Warehouse connector', 'Read-only MonthlySales entity; values are grouped by month in the browser.'],
-  ['Fulfillment pulse', 'Native Lakehouse connector', 'Reads the Lakehouse SQL analytics endpoint over an ingested Delta table. It does not read Lakehouse files.'],
-  ['Inventory watch', 'Native external SQL Database connector', 'Reads the separate Inventory database, not the app-managed operational database.'],
-  ['Document locker', 'Rayfin Storage', 'Owner-scoped upload, download, list, and delete; durable OneLake storage.'],
-  ['AI assistant', 'Foundry + native Fabric IQ connector', 'Switch between caller-authorized operational orders through a server-side Foundry function and delegated questions over FabricOpsMetrics through Fabric IQ. Separate provider context; read-only responses.'],
-  ['Administration', 'Dynamic custom claims', 'A trusted authClaims function looks up Memberships through parameterized SQL. Memberships have no client write permission.'],
+  ['Order workbench', 'Rayfin Data + Fabric SQL Database', 'Order coordinators create customer orders and save status/notes. Operators work on their own records; signed administrators can read, update, and delete across owners.'],
+  ['Revenue by region', 'Native semantic-model connector', 'Sales leads compare revenue, order counts, and average order value using governed Power BI measures, not the operational order list.'],
+  ['Annual revenue chart', 'Native Warehouse connector', 'Planners review monthly sales across regions. Read-only warehouse rows are grouped by month in the browser.'],
+  ['Fulfillment pulse', 'Native Lakehouse connector', 'Dispatch teams inspect depot on-time rates and exceptions from a Delta-backed SQL table. This is a report, not shipment tracking or dispatch automation.'],
+  ['Inventory watch', 'Native external SQL Database connector', 'Supply planners compare component availability with reorder levels in a separate inventory database. The app does not reserve stock or place purchase orders.'],
+  ['Document locker', 'Rayfin Storage', 'Each coordinator can upload, list, download, and delete private OneLake-backed files. Files are not linked to orders or shared with the assistants; administrators remain owner-only.'],
+  ['AI assistant', 'Foundry + native Fabric IQ connector', 'Foundry reviews at most 100 caller-authorized orders; Fabric IQ questions the selected Power BI sales model. Provider context stays separate. Both return read-only answers to review, not actions.'],
+  ['Administration', 'Dynamic custom claims', 'An approved SQL operator manages entitlements. A trusted authClaims function signs the Memberships lookup result; the browser cannot promote its own user.'],
+  ['Application health', 'Rayfin Observability + Fabric Lakehouse', 'App administrators inspect real collected telemetry through sanitized, scheduled Fabric snapshots. Missing signals are not healthy uptime, and the management probe is not an end-to-end availability test.'],
 ];
 
 export default function App() {
@@ -60,7 +63,7 @@ function Hub() {
       <aside className="hub-rail flex flex-col bg-rail text-rail-foreground lg:sticky lg:top-0 lg:h-screen">
         <div className="flex items-center gap-300 px-500 py-500 lg:px-600 lg:py-800">
           <span className="rounded-xl border border-rail-muted/30 bg-rail-active/10 p-300 text-rail-active"><Activity aria-hidden="true" className="icon-size-400" /></span>
-          <div className="min-w-0 flex-1"><p className="font-heading text-400 font-semibold tracking-tight">Fabric Operations Hub</p><p className="mt-100 text-200 text-rail-muted">Operational intelligence, connected.</p></div>
+          <div className="min-w-0 flex-1"><p className="font-heading text-400 font-semibold tracking-tight">Contoso Operations</p><p className="mt-100 text-200 text-rail-muted">Components. Customers. Coordination.</p></div>
           <button aria-label="Toggle navigation" aria-expanded={navigationOpen} aria-controls="primary-navigation" className="flex min-h-control items-center justify-center rounded-lg border border-rail-muted/30 p-300 text-rail-foreground hover:bg-rail-foreground/10 lg:hidden" onClick={() => setNavigationOpen(open => !open)}>{navigationOpen ? <X aria-hidden="true" className="icon-size-300" /> : <Menu aria-hidden="true" className="icon-size-300" />}</button>
         </div>
         <nav id="primary-navigation" aria-label="Main navigation" className={`${navigationOpen ? 'flex' : 'hidden'} flex-wrap gap-200 px-300 pb-400 lg:flex lg:flex-col lg:gap-500 lg:px-400`}>
@@ -75,15 +78,15 @@ function Hub() {
         <div className="mt-auto hidden p-400 lg:block">
           <div className="rounded-xl border border-rail-muted/20 bg-rail-foreground/5 p-400">
             <ShieldCheck aria-hidden="true" className="mb-300 icon-size-300 text-rail-active" />
-            <p className="text-300 font-medium">Your work. Clear boundaries.</p>
-            <p className="mt-200 text-200 leading-300 text-rail-muted">Signed identity. Explicit permissions. Every service explained.</p>
+            <p className="text-300 font-medium">From component to customer.</p>
+            <p className="mt-200 text-200 leading-300 text-rail-muted">Customer orders, regional insights, and delivery coordination. One workspace, clear permissions.</p>
             <p className="mt-400 border-t border-rail-muted/20 pt-300 font-monospace text-200 text-rail-muted">Rayfin × Microsoft Fabric</p>
           </div>
         </div>
       </aside>
       <div className="min-w-0">
         <header className="flex min-h-header flex-wrap items-center justify-between gap-300 border-b bg-card/80 px-500 py-400 md:px-800">
-          <p className="flex items-center gap-200 text-200 text-muted-foreground"><span>Operations hub</span><ChevronRight aria-hidden="true" className="icon-size-200" /><span className="font-medium text-foreground">{activePage?.section || 'Administration'}</span></p>
+          <p className="flex items-center gap-200 text-200 text-muted-foreground"><span>Contoso</span><ChevronRight aria-hidden="true" className="icon-size-200" /><span className="font-medium text-foreground">{activePage?.section || 'Administration'}</span></p>
           <div className="flex flex-wrap items-center gap-200">
             <Feature>{claims.loading ? 'Checking claims' : claims.error ? 'Claims unavailable' : admin ? 'Administrator' : 'Operator'}</Feature>
             <span aria-hidden="true" className="mx-200 hidden h-500 border-l sm:block" />
@@ -95,10 +98,10 @@ function Hub() {
         <div className="mb-800 flex flex-wrap items-end justify-between gap-500">
           <div>
             <p className="mb-300 flex items-center gap-300 font-monospace text-200 uppercase tracking-widest text-primary"><span aria-hidden="true" className="h-100 w-600 bg-primary" />{activePage?.section || 'Administration'} / {String(pages.findIndex(item => item.id === page) + 1 || 7).padStart(2, '0')}</p>
-            <h1 className="font-heading text-hero-800 leading-hero-800 font-semibold tracking-tight md:text-hero-900 md:leading-hero-900">{page === 'admin' ? 'Access you can explain.' : activePage?.label}</h1>
-            <p className="mt-300 max-w-2xl text-400 leading-500 text-muted-foreground">{page === 'admin' ? 'Understand your role and the permissions that come with it.' : activePage?.description}</p>
+            <h1 className="font-heading text-hero-800 leading-hero-800 font-semibold tracking-tight md:text-hero-900 md:leading-hero-900">{page === 'admin' ? 'Health you can inspect.' : activePage?.label}</h1>
+            <p className="mt-300 max-w-2xl text-400 leading-500 text-muted-foreground">{page === 'admin' ? 'Inspect the health of Contoso’s application, not its depots or orders, and review your signed administrator permissions.' : activePage?.description}</p>
           </div>
-          <span className="inline-flex items-center gap-200 rounded-full bg-warning-surface px-300 py-200 text-200 font-medium text-warning"><span aria-hidden="true" className="h-100 w-100 rounded-full bg-warning" />Synthetic demo environment</span>
+          <span className="inline-flex items-center gap-200 rounded-full bg-muted px-300 py-200 text-200 font-medium text-muted-foreground">{page === 'admin' ? 'Application telemetry' : 'Contoso operations'}</span>
         </div>
         {claims.error && <Failure message={`Cannot validate custom claims: ${claims.error}`} />}
         {page === 'overview' && <Overview />}
@@ -106,19 +109,20 @@ function Hub() {
         {page === 'files' && <Files />}
         {page === 'assistant' && <Assistant />}
         {page === 'architecture' && <Architecture />}
-        {page === 'features' && <Panel title="What powers each experience" feature="Feature transparency">
+        {page === 'features' && <Panel title="How Contoso uses this app" feature="Workflows and capabilities">
+          <p className="mb-500 leading-400 text-muted-foreground">Contoso’s operations span field sensors, control panels, gateways, and power modules across North, South, East, and West regions. Order coordinators manage customer work, sales leads review regional performance, and supply and dispatch teams inspect stock and depot reports.</p>
           <div className="grid gap-500 md:grid-cols-2">{features.map(([name, feature, description], index) => <article key={name} className="rounded-xl border bg-background/50 p-500">
             <div className="mb-400 flex items-center justify-between"><span className="font-monospace text-200 text-primary">{String(index + 1).padStart(2, '0')}</span><Database aria-hidden="true" className="icon-size-300 text-muted-foreground" /></div>
             <h3 className="mb-300 font-heading text-400 font-semibold">{name}</h3><Feature>{feature}</Feature><p className="mt-400 leading-400 text-muted-foreground">{description}</p>
-          </article>)}</div><p className="mt-500 text-200 text-muted-foreground">Eventhouse and Fabric Data Agent are not included. Fabric IQ is a separate managed connector, not a published Data Agent. Repo access does not grant cloud permissions: each deployer needs the documented Fabric capacity, workspace access, and package access.</p>
+          </article>)}</div><p className="mt-500 text-200 text-muted-foreground">Operational edits do not update the separate analytics datasets; documents are not order attachments; AI does not execute actions. Eventhouse and Fabric Data Agent are not included. Fabric IQ is a separate managed connector. Repo access does not grant cloud permissions.</p>
           <p className="mt-400 break-all text-200 text-muted-foreground">Your Rayfin subject for trusted role administration: <code>{session?.user?.id}</code></p>
         </Panel>}
-        {page === 'admin' && admin && <Panel title="Verified administrator context" feature="Signed appRole claim">
-          <p className="mb-500 leading-400">This view is enabled by a signed custom claim, not a local role toggle. The operational SQL API independently enforces the same claim. Analytics are shared demonstration aggregates; private documents remain owner-only even for admins.</p>
+        {page === 'admin' && admin && <div className="grid gap-600"><Suspense fallback={<Loading>Opening health reports...</Loading>}><Health /></Suspense><Panel title="Verified administrator context" feature="Signed appRole claim">
+          <p className="mb-500 leading-400">This view is enabled by a signed custom claim, not a local role toggle. The operational SQL API independently enforces the same claim. Analytics are shared aggregates; private documents remain owner-only even for admins.</p>
           <dl className="grid gap-300"><dt className="text-muted-foreground">App role</dt><dd className="font-monospace">{claims.data?.appRole}</dd><dt className="text-muted-foreground">Entitlement authority</dt><dd>Memberships table · server-side lookup · no browser write permissions</dd></dl>
           <p className="mt-500 text-muted-foreground">Use the repository's administration script to change entitlements, then sign out and back in. Never grant every app user workspace Admin access just to open this view.</p>
-        </Panel>}
-        <footer className="mt-800 flex flex-wrap justify-between gap-200 border-t pt-500 font-monospace text-200 text-muted-foreground"><span>Fabric Operations Hub</span><span>Real services · synthetic business data</span></footer>
+        </Panel></div>}
+        <footer className="mt-800 flex flex-wrap justify-between gap-200 border-t pt-500 font-monospace text-200 text-muted-foreground"><span>Contoso Operations</span><span>{page === 'admin' ? 'Application telemetry' : 'Sample business data'}</span></footer>
       </main>
       </div>
     </div>

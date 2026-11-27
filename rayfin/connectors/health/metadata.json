@@ -1,0 +1,207 @@
+{
+  "source": "health",
+  "connector": "fabric-sqlanalytics",
+  "connectionString": "x6eps4xrq2xudenlfv6naeo3i4-hpziorf5vsaufh2mbmjmjj3mpq.msit-datawarehouse.fabric.microsoft.com",
+  "discoveredAt": "2026-11-26T21:50:04.670Z",
+  "schemas": [
+    {
+      "schemaName": "dbo",
+      "tables": [
+        {
+          "tableName": "HealthEvents",
+          "columns": [
+            {
+              "columnName": "id",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "occurredAt",
+              "dataType": "datetime2",
+              "isNullable": true,
+              "datePrecision": 6
+            },
+            {
+              "columnName": "signal",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "operation",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "outcome",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "durationMs",
+              "dataType": "float",
+              "isNullable": true,
+              "precision": 53
+            },
+            {
+              "columnName": "severity",
+              "dataType": "int",
+              "isNullable": true,
+              "precision": 10,
+              "scale": 0
+            }
+          ]
+        },
+        {
+          "tableName": "HealthStatus",
+          "columns": [
+            {
+              "columnName": "id",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "checkedAt",
+              "dataType": "datetime2",
+              "isNullable": true,
+              "datePrecision": 6
+            },
+            {
+              "columnName": "windowStart",
+              "dataType": "datetime2",
+              "isNullable": true,
+              "datePrecision": 6
+            },
+            {
+              "columnName": "windowEnd",
+              "dataType": "datetime2",
+              "isNullable": true,
+              "datePrecision": 6
+            },
+            {
+              "columnName": "lastEventAt",
+              "dataType": "datetime2",
+              "isNullable": true,
+              "datePrecision": 6
+            },
+            {
+              "columnName": "eventCount",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "requestCount",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "failedRequests",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "measuredRequests",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "requestP95Ms",
+              "dataType": "float",
+              "isNullable": true,
+              "precision": 53
+            },
+            {
+              "columnName": "browserFailures",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "serverErrorLogs",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "pageViews",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "probeSuccess",
+              "dataType": "bit",
+              "isNullable": true
+            },
+            {
+              "columnName": "probeStatus",
+              "dataType": "int",
+              "isNullable": true,
+              "precision": 10,
+              "scale": 0
+            },
+            {
+              "columnName": "probeLatencyMs",
+              "dataType": "float",
+              "isNullable": true,
+              "precision": 53
+            },
+            {
+              "columnName": "importedRows",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            }
+          ]
+        },
+        {
+          "tableName": "HealthTrend",
+          "columns": [
+            {
+              "columnName": "bucket",
+              "dataType": "datetime2",
+              "isNullable": true,
+              "datePrecision": 6
+            },
+            {
+              "columnName": "signal",
+              "dataType": "varchar",
+              "isNullable": true,
+              "maxLength": -1
+            },
+            {
+              "columnName": "observed",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            },
+            {
+              "columnName": "failed",
+              "dataType": "bigint",
+              "isNullable": true,
+              "precision": 19,
+              "scale": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

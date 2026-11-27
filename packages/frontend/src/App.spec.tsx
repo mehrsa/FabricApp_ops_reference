@@ -6,6 +6,7 @@ vi.mock('@/hooks/auth.context', () => ({ useAuth: () => ({ session: { user: { id
 vi.mock('@/hooks/use-theme', () => ({ useAppTheme: () => ({ isDark: false, toggleTheme: vi.fn() }) }));
 vi.mock('@/lib/rayfin-client', () => ({ getRayfinClient: async () => ({ auth: { getClaims: mocks.claims } }) }));
 vi.mock('@/components/overview', () => ({ Overview: () => <p>Connected overview</p> }));
+vi.mock('@/components/health', () => ({ Health: () => <p>Administrator health reports</p> }));
 
 import App from '@/App';
 
@@ -33,7 +34,7 @@ describe('claim-gated navigation', () => {
     expect(navigationToggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('main')).toHaveFocus();
     expect(architecture).toHaveAttribute('aria-current', 'page');
-    const diagram = screen.getByRole('img', { name: /Fabric Operations Hub architecture flow/ });
+    const diagram = screen.getByRole('img', { name: /Contoso Operations architecture flow/ });
     expect(diagram).toBeVisible();
     const analyticsRoutes = diagram.querySelectorAll('[data-flow*="connector to"]');
     expect(analyticsRoutes).toHaveLength(4);
@@ -63,6 +64,7 @@ describe('claim-gated navigation', () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Administration' }));
     expect(screen.getByText('Verified administrator context')).toBeVisible();
+    expect(await screen.findByText('Administrator health reports')).toBeVisible();
   });
 
   it('fails closed and shows the reason when claims cannot be loaded', async () => {

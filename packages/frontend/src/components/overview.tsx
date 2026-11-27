@@ -11,26 +11,30 @@ export function Overview() {
     const result = await (await getRayfinClient()).connectors.metrics.executeQuery({ query });
     if (result.status !== 'success') throw new Error(result.error.message);
     return result.table.rows.map(row => ({ region: String(row[0]), revenue: Number(row[1]), orders: Number(row[2]), average: Number(row[3]) }));
-  }, []));
+  }, []), 'metrics.read');
   const sales = useResource(useCallback(async () => {
     return (await getRayfinClient()).connectors.warehouse.MonthlySales
       .select(['id', 'month', 'region', 'revenue', 'orders']).first(100).execute();
-  }, []));
+  }, []), 'warehouse.read');
   const fulfillment = useResource(useCallback(async () => {
     return (await getRayfinClient()).connectors.lakehouse.Fulfillment
       .select(['id', 'facility', 'region', 'onTimePercent', 'shipments', 'exceptions']).first(50).execute();
-  }, []));
+  }, []), 'lakehouse.read');
   const inventory = useResource(useCallback(async () => {
     return (await getRayfinClient()).connectors.inventory.Inventory
       .select(['id', 'sku', 'product', 'region', 'available', 'reorderLevel']).first(50).execute();
-  }, []));
+  }, []), 'inventory.read');
   const months = [...new Set(sales.data?.map(row => row.month))].sort().map(month => ({
     month,
     revenue: sales.data?.filter(row => row.month === month).reduce((sum, row) => sum + Number(row.revenue), 0) || 0,
   }));
   const maximum = Math.max(1, ...months.map(row => row.revenue));
-  return <div className="grid gap-600">
-    <div className="grid gap-600 xl:grid-cols-3">
+  return <div className="grid min-w-0 grid-cols-1 gap-600">
+    <Panel title="Contoso at a glance" feature="Industrial components and distribution">
+      <p className="leading-400 text-muted-foreground">Contoso supplies field sensors, control panels, gateways, and power modules to industrial customers across four regions. Use these shared reports to review sales, depot performance, and stock; use Order workbench to coordinate your own customer orders.</p>
+      <p className="mt-300 text-200 text-muted-foreground">Orders, analytics, and inventory use separate data sources. Editing an order does not update these reports or reserve inventory.</p>
+    </Panel>
+    <div className="grid grid-cols-1 gap-600 xl:grid-cols-3">
       <div className="order-2"><Panel title="Revenue by region" feature="Semantic model · governed DAX">
         {semantic.error ? <Failure message={semantic.error} /> : !semantic.data ? <Loading>Connecting to the semantic model...</Loading> :
           <div className="space-y-600">{semantic.data.map(row => <div key={row.region}>
@@ -44,7 +48,7 @@ export function Overview() {
           <div>
             <div className="mb-600 flex flex-wrap items-end justify-between gap-300">
               <div><p className="mb-100 text-200 text-muted-foreground">Revenue across returned months</p><p className="font-numeric text-hero-800 leading-hero-800 font-semibold tabular-nums tracking-tight">{money.format(months.reduce((sum, row) => sum + row.revenue, 0))}</p></div>
-              <span className="rounded-lg bg-muted px-300 py-200 font-monospace text-200 text-muted-foreground">DEMO YEAR / 2026</span>
+              <span className="rounded-lg bg-muted px-300 py-200 font-monospace text-200 text-muted-foreground">REPORTING YEAR / 2026</span>
             </div>
             <div className="revenue-chart" role="img" aria-label="Monthly revenue from the Fabric warehouse">
               {months.map(row => <div key={row.month} className="revenue-column">
@@ -59,7 +63,7 @@ export function Overview() {
           </div>}
       </Panel></div>
     </div>
-    <div className="grid gap-600 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-600 xl:grid-cols-2">
       <Panel title="Fulfillment pulse" feature="Lakehouse SQL endpoint · Delta tables">
         {fulfillment.error ? <Failure message={fulfillment.error} /> : !fulfillment.data ? <Loading>Reading Lakehouse...</Loading> :
           <div className="overflow-auto"><table className="data-table"><thead><tr><th>Facility</th><th>Region</th><th>On time</th><th>Exceptions</th></tr></thead>
@@ -75,6 +79,6 @@ export function Overview() {
           </div>}
       </Panel>
     </div>
-    <p className="text-200 text-muted-foreground">Shared, synthetic analytics are readable by authenticated app users. These are separate from the owner-scoped operational records. Charts show the provisioned demo year, 2026.</p>
+    <p className="text-200 text-muted-foreground">Shared analytics are available to authenticated app users and remain separate from owner-scoped operational records. Reporting period: 2026.</p>
   </div>;
 }
