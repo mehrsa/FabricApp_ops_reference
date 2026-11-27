@@ -29,6 +29,8 @@ Read `packages\frontend\src\components\overview.tsx`, `packages\frontend\src\que
 
 ## Exercise: compare source-backed results
 
+**Scenario:** you are reviewing Contoso's regional sales, depot performance, and component stock before planning the day. Sign in to a provisioned app with the four analytics connectors configured and the required source permissions. These reports are separate from customer orders.
+
 1. Open **Operating picture** and wait for all four panels to settle.
 2. For the unchanged provisioned demo dataset, check that East regional revenue is **$787,800**. Compare the DAX file and provisioning data rather than treating this as a universal business value.
 3. Expand the monthly chart's **Accessible data table** and compare a row with its bar label.

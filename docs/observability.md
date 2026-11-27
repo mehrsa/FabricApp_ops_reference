@@ -70,6 +70,8 @@ The management probe checks a management endpoint, not an end-to-end user journe
 
 ## Exercise: follow a deliberate signal
 
+**Scenario:** Contoso's app administrator needs to confirm that a browser signal reaches Application Insights, persists in Fabric, and appears in stored health reporting. Complete the reporting-layer setup above and the [administrator setup](administration.md), and ensure the identity running the CLI query has app-resource query access. This measures application telemetry, not depot performance or uptime.
+
 Use an approved development/validation environment; do not emit a test event on every production render.
 
 1. Sign in, load **Operating picture**, and confirm successful source reads.

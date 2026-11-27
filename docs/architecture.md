@@ -48,6 +48,8 @@ The trusted auth-claims function reads `Memberships` with parameterized SQL. New
 
 ## Exercise: identify the boundary
 
+**Scenario:** you are onboarding to Contoso's operations workspace and need to distinguish customer orders, shared business reports, private files, and AI data access. Use a provisioned app with an operator account; you do not need to create records for this exercise.
+
 1. Sign in as an operator and open **Feature map** and **Architecture**.
 2. Trace **Order workbench**, **Document locker**, and both assistant providers to their distinct services.
 3. Sign out and open the protected hosting URL in a clean browser.

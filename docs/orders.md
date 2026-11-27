@@ -24,7 +24,7 @@ Read `packages\frontend\src\components\orders.tsx` and `packages\functions\src\f
 
 ## Exercise: prove persistence
 
-Use only disposable synthetic records.
+**Scenario:** as a Contoso order coordinator, record a customer request for a field sensor, then place it on hold while delivery details are confirmed. Sign in to the provisioned app and open **Order workbench**. Use only disposable sample records; this workflow does not reserve stock or dispatch a shipment.
 
 1. Create an order with customer **Training customer**, a harmless product, a region, and a positive amount. Note its order number.
 2. Reload the page and locate it.
@@ -35,6 +35,8 @@ Use only disposable synthetic records.
 **Expected result:** creation and edits survive reload; the deleted order is absent. No analytical panel changes, because operational orders are a separate source.
 
 ## Exercise: compare two users
+
+**Scenario:** two coordinators manage separate customer portfolios. You will check that the data API keeps those portfolios isolated, while an approved administrator can oversee orders across owners.
 
 With two real test accounts and owner approval, create an order as user A, then sign in as operator B in a separate browser profile.
 

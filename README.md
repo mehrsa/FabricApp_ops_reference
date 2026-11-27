@@ -1,14 +1,15 @@
 # Contoso Operations
 
-A React + Vite app for **fictional Contoso**, an industrial-components supplier, demonstrating Microsoft Fabric and Rayfin through practical business workflows.
+A React + Vite operations workspace built with Microsoft Fabric and Rayfin: shared analytics, customer orders, private documents, AI assistance, and application health.
 
-## Meet Contoso
+<details>
+<summary>Optional context: Contoso and the exercises</summary>
 
-In this demonstration, Contoso supplies **field sensors, control panels, gateways, and power modules** to industrial customers across North, South, East, and West regions. Its order coordinators keep customer work moving, sales leads review regional performance, and supply and dispatch teams inspect component stock and depot reports.
+Contoso is the industrial-components supplier used in these exercises. Order coordinators manage customer orders, sales leads compare regional performance, and supply and dispatch teams review stock and depot reports. These are business perspectives, not extra application roles: the signed roles are `operator` and `admin`.
 
-The app brings those perspectives together without pretending to be a complete ERP system. You can manage authorized orders, keep private documents, review shared analytics, ask a read-only assistant, and inspect application health as an administrator. It does not reserve inventory, dispatch shipments, link files to orders, or automatically synchronize operational edits into the analytical datasets.
+Orders and analytics use separate datasets; documents stay private; assistants provide read-only answers. Each exercise includes its own scenario and prerequisites, so you can go directly to the feature you want to learn.
 
-Read [Contoso's story and feature walkthrough](docs/contoso.md) for the teams, workflows, and a guided first-day exercise.
+</details>
 
 **Business data is synthetic. Application telemetry is real.** Repository access does not grant cloud or source permissions.
 
@@ -75,11 +76,10 @@ Run `npm run typecheck` separately from `npm run build`: the frontend build uses
 
 ## Learn the features
 
-Each guide explains the implementation, names its limits, and includes an exercise with an expected result. Start with architecture, then choose a feature; administrator setup is a prerequisite for the in-app health exercise.
+Choose any feature guide: each exercise supplies its own business context, setup requirements, and expected result. Architecture is an optional overview; administrator setup is a prerequisite for the in-app health exercise.
 
 | Guide | What you will learn | Hands-on exercise |
 | --- | --- | --- |
-| [Contoso's story and workflow](docs/contoso.md) | The fictional company, team responsibilities, and feature boundaries | Walk through an order coordinator's day |
 | [Architecture and authentication](docs/architecture.md) | App layout, sign-in, service routes, and trust boundaries | Trace a screen to its service and authorization policy |
 | [Analytics and connectors](docs/analytics.md) | Power BI DAX, Warehouse, Lakehouse SQL, and separate inventory SQL | Compare governed revenue and inspect source-backed tables |
 | [Orders and persistent data](docs/orders.md) | App-owned CRUD and owner/admin row policies | Create, reload, edit, and delete a disposable order |

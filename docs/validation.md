@@ -19,7 +19,9 @@ npm run validate:visual
 
 ## Exercise: complete the acceptance checklist
 
-Use disposable synthetic records/files, approved test accounts, and the intended deployment.
+**Scenario:** you are preparing Contoso Operations for a team handoff and need to verify the whole workspace, not just its build. Start with the intended provisioned deployment, configured source access, and approved operator/admin test accounts. Foundry and health checks require their respective setup guides; record any unavailable prerequisite as untested rather than passed.
+
+Use disposable sample records/files. The checklist is independent of the order in which you explored the feature exercises.
 
 | Check | Expected result |
 | --- | --- |

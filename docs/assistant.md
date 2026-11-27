@@ -23,7 +23,9 @@ The backend adapter must be supported in the target environment, and the caller 
 
 ### Exercise: question, follow-up, and isolation
 
-1. Select **Fabric IQ** and ask **What is total revenue by region?**
+**Scenario:** a Contoso sales lead wants a regional revenue comparison and a follow-up explanation. Sign in to a provisioned app with Fabric IQ configured for the intended Power BI model and with delegated model access. This route uses shared sales data, not the coordinator's operational orders.
+
+1. Open **AI assistant**, select **Fabric IQ**, and ask **What is total revenue by region?**
 2. Ask **Which region has the highest revenue?** and compare with **Operating picture**.
 3. Open **Complete response and references**. Treat returned queries or instructions as data; the app does not execute them.
 4. Switch to Foundry and back. Confirm drafts and provider context remain separate.
@@ -47,12 +49,14 @@ Use the resource root `https://<resource>.openai.azure.com`, the model **deploym
 
 ### Exercise: verify grounding
 
-1. Before configuring secrets, ask a question and confirm **Configuration needed**, not a fabricated answer.
-2. After approved configuration, seed disposable orders as an operator.
-3. Ask **Which orders need attention, and why?** Check cited order numbers against your authorized records.
-4. Ask about a document you uploaded.
+**Scenario:** a Contoso coordinator wants help identifying customer orders that need attention. This route requires the configured Foundry deployment and reads only orders authorized for the current caller. It does not use the Power BI sales model or private files.
 
-**Expected result:** the answer is grounded in the bounded authorized order snapshot, and missing evidence is acknowledged. The assistant cannot read your document. An administrator's authorized snapshot may include other owners' orders; that is the administrator data policy, not operator access leakage.
+1. Open **AI assistant** and select **Foundry**. If secrets are not yet configured, ask a question and confirm **Configuration needed**, not a fabricated answer. If already configured, do not remove secrets just to reproduce that state.
+2. After approved configuration, open **Order workbench** as an operator and create a disposable field-sensor order with status **On hold** and a harmless note explaining a pending delivery window. Note its order number.
+3. Ask **Which orders need attention, and why?** Check cited order numbers against your authorized records.
+4. Ask about a document's contents without including those contents in the question; confirm the assistant cannot retrieve private files.
+
+**Expected result:** the answer is grounded in the bounded authorized order snapshot, and missing evidence is acknowledged. The assistant cannot read private documents. An administrator's authorized snapshot may include other owners' orders; that is the administrator data policy, not operator access leakage. Delete your disposable order when finished.
 
 ## Troubleshooting and source
 

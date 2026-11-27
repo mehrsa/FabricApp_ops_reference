@@ -18,6 +18,8 @@ Storage is remote-only and is not available in every Fabric environment. If the 
 
 ## Exercise: round-trip a harmless file
 
+**Scenario:** a Contoso coordinator needs to keep delivery instructions privately. Sign in to an app with Storage enabled. The file stays in the coordinator's locker; it is not attached to an order or supplied to AI. A second test account and a test administrator are needed for the access comparison.
+
 1. Create a small local text file containing only `Contoso Operations training file`.
 2. Upload it through **Document locker**, then reload.
 3. Download the listed file and compare its bytes with the original.
