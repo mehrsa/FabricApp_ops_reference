@@ -3,7 +3,7 @@
 A React + Vite operations workspace built with Microsoft Fabric and Rayfin: shared analytics, customer orders, private documents, AI assistance, and application health.
 
 <details>
-<summary>Optional context: Contoso and the exercises</summary>
+<summary>Optional context: Contoso as example business </summary>
 
 Contoso is the industrial-components supplier used in these exercises. Order coordinators manage customer orders, sales leads compare regional performance, and supply and dispatch teams review stock and depot reports. These are business perspectives, not extra application roles: the signed roles are `operator` and `admin`.
 
