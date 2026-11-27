@@ -360,6 +360,20 @@ meter::-webkit-meter-optimum-value { background: var(--color-primary); }
 .network-detail { border-left: 3px solid var(--panel-accent); background: var(--panel-surface); }
 .operations-network[data-paused="true"] .network-packet { animation-play-state: paused; }
 .network-motion-note { display: none; }
+.architecture-route { stroke: var(--panel-accent); }
+.architecture-external-route { stroke: var(--color-foreground); }
+.architecture-packet { stroke-dasharray: 3 97; }
+.architecture-flow:nth-of-type(2n) .architecture-packet { animation-delay: -2s; }
+.architecture-node-surface { fill: var(--color-card); stroke: var(--panel-accent); transition: fill .2s, stroke .2s; }
+.architecture-store-rim { fill: none; stroke: var(--panel-accent); }
+.architecture-external-node { stroke-dasharray: 5 3; }
+.architecture-lane[data-active="true"] .architecture-node-surface { fill: var(--panel-surface); stroke-width: 2; }
+.architecture-lane[data-active="false"] .architecture-route,
+.architecture-lane[data-active="false"] .architecture-store-rim { stroke: var(--color-route); }
+.architecture-lane[data-active="false"] .architecture-node-surface { stroke: var(--color-border); }
+.architecture-lane[data-active="false"] .architecture-node-icon { color: var(--color-muted-foreground); }
+.architecture-lane[data-active="false"] .architecture-packet { display: none; }
+.architecture-lane .fill-primary { fill: var(--panel-accent); }
 @keyframes network-transit { to { stroke-dashoffset: -100; } }
 .hub-rail { background-image: radial-gradient(ellipse at top left, color-mix(in srgb, var(--color-coordination) 18%, transparent), transparent 65%); }
 .nav-accent { color: color-mix(in srgb, var(--panel-accent) 50%, var(--color-rail-foreground)); }
