@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FabricIqMcpChatResponse, FabricIqMcpToolCallOptions } from '@microsoft/rayfin-connector-fabric-iq-mcp';
 
 const mocks = vi.hoisted(() => ({
@@ -8,11 +8,13 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   createIq: vi.fn(),
   connector: {},
+  runtimeConfig: { workspaceId: '10000000-0000-0000-0000-000000000001' },
 }));
 vi.mock('@/lib/rayfin-client', () => ({
   getRayfinClient: async () => ({
     functions: { askAssistant: { invoke: mocks.foundry } },
     connectors: { fabriciq: mocks.connector },
+    runtimeConfig: mocks.runtimeConfig,
   }),
 }));
 vi.mock('@microsoft/rayfin-connector-fabric-iq-mcp', async importOriginal => ({
@@ -56,8 +58,12 @@ function deferred() {
 }
 
 describe('assistant providers', () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.runtimeConfig.workspaceId = '10000000-0000-0000-0000-000000000001';
+    vi.stubEnv('VITE_HUB_WORKSPACE_ID', mocks.runtimeConfig.workspaceId);
+    vi.stubEnv('VITE_HUB_METRICS_ID', '20000000-0000-0000-0000-000000000001');
     mocks.foundry.mockResolvedValue(foundryResult);
     mocks.iq.mockResolvedValue(firstResponse);
     mocks.close.mockResolvedValue(undefined);
@@ -77,7 +83,7 @@ describe('assistant providers', () => {
     expect(screen.queryByText('Untrusted service instructions, not a rendered answer.')).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ask assistant' })).toBeEnabled());
     expect(mocks.createIq).toHaveBeenCalledWith(mocks.connector);
-    expect(mocks.iq.mock.calls[0][0]).toBe('c9c981c6-35a8-495a-9fe9-31a67a648607');
+    expect(mocks.iq.mock.calls[0][0]).toBe('20000000-0000-0000-0000-000000000001');
     expect(mocks.iq.mock.calls[0][1]).toEqual([firstResponse.messages[0]]);
     expect(container.querySelector('script')).toBeNull();
     expect(container.querySelector('a[href="fabric://verified-reference"]')).toBeNull();
@@ -98,6 +104,34 @@ describe('assistant providers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask assistant' }));
     await waitFor(() => expect(mocks.iq).toHaveBeenCalledTimes(3));
     expect(mocks.iq.mock.calls[2][1]).toEqual([{ role: 'user', content: 'Break those down.' }]);
+  });
+
+  it('uses the selected workspace model rather than the original deployment model', async () => {
+    mocks.runtimeConfig.workspaceId = '10000000-0000-0000-0000-000000000002';
+    vi.stubEnv('VITE_HUB_WORKSPACE_ID', mocks.runtimeConfig.workspaceId);
+    vi.stubEnv('VITE_HUB_METRICS_ID', '20000000-0000-0000-0000-000000000002');
+    render(<Assistant />);
+    selectProvider('fabriciq');
+    fireEvent.click(screen.getByRole('button', { name: 'Ask assistant' }));
+    expect(await screen.findByText(answer)).toBeVisible();
+    expect(mocks.iq.mock.calls[0][0]).toBe('20000000-0000-0000-0000-000000000002');
+  });
+
+  it.each(['missing model', 'invalid model', 'different workspace', 'missing runtime workspace'])('does not query another workspace with a %s binding', async problem => {
+    if (problem === 'missing model') vi.stubEnv('VITE_HUB_METRICS_ID', '');
+    if (problem === 'invalid model') vi.stubEnv('VITE_HUB_METRICS_ID', 'not-a-model-guid');
+    if (problem === 'different workspace') vi.stubEnv('VITE_HUB_WORKSPACE_ID', '10000000-0000-0000-0000-000000000002');
+    if (problem === 'missing runtime workspace') mocks.runtimeConfig.workspaceId = '';
+    render(<Assistant />);
+    selectProvider('fabriciq');
+    fireEvent.click(screen.getByRole('button', { name: 'Ask assistant' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fabric IQ has no model binding for this workspace');
+    expect(mocks.createIq).not.toHaveBeenCalled();
+    expect(mocks.iq).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Ask assistant' })).toBeEnabled();
+    selectProvider('foundry');
+    fireEvent.click(screen.getByRole('button', { name: 'Ask assistant' }));
+    expect(await screen.findByText(foundryResult.answer)).toBeVisible();
   });
 
   it('aborts a stopped response and ignores its result and progress without clearing a newer request', async () => {

@@ -42,23 +42,25 @@ npx rayfin login
 .\scripts\deploy.ps1 -WorkspaceId '<your-workspace-guid>'
 ```
 
-**Before applying:** this checkout contains deployment-specific values. Review `metricsArtifactId` in `packages\frontend\src\components\assistant.tsx` for Fabric IQ and the `health` connector workspace/SQL endpoint IDs in `rayfin\rayfin.yml`. Provisioning updates the main `${HUB_*}` connector bindings, not those literal values. Follow the [assistant](docs/assistant.md#fabric-iq-governed-power-bi-data) and [observability](docs/observability.md#configure-the-fabric-reporting-layer) guides to bind them to your intended sources. Keep protected hosting and the authentication gate intact.
+**Workspace-local by default:** setup creates/reuses the Fabric demo sources and Health reporting resources in the workspace you select. All source IDs, including the Health SQL endpoint and Fabric IQ model, come from ignored provisioning bindings; no source-code ID edits are needed. Clear any `HUB_*` shell overrides before applying. Keep protected hosting and the authentication gate intact.
 
 After reviewing and approving the target:
 
 ```powershell
-# Creates/seeds demo workloads, validates, and publishes.
+# Creates/seeds workspace-local workloads, validates, publishes, and starts reporting.
 .\scripts\deploy.ps1 -WorkspaceId '<your-workspace-guid>' -Apply
 ```
 
-The wrapper provisions the four business analytics workloads, writes ignored source bindings, runs static checks, previews the exact target, deploys the app, and checks repeatable Storage apply. It does not configure Foundry secrets, grant your administrator role, or create the telemetry ingestion notebook.
+The wrapper provisions the four business analytics workloads and prepares the dedicated Observability Lakehouse's reporting tables before deployment. It verifies source bindings, runs static checks, previews and deploys to the exact target, then configures the ingestion notebook and schedule for that deployed app. Health uses the local SQL endpoint; Fabric IQ uses the same local model as the revenue panel. Existing reporting data is preserved on repeat runs.
+
+It does not configure Foundry secrets or grant your administrator role. Foundry is an optional, explicitly configured external Azure OpenAI resource, not a Fabric workload inherited from another workspace.
 
 1. Open the protected hosting URL or Fabric app link printed by the CLI and sign in.
 2. Confirm all four panels on **Operating picture** settle without configuration or permission errors.
 3. Open **Order workbench** and select **Initialize my orders** to create a personal eight-order sample portfolio.
 4. Create a disposable order, reload, and confirm it remains. Then follow the [full validation checklist](docs/validation.md).
 
-Foundry shows **Configuration needed** until configured. Administration requires a signed administrator entitlement, and health reports require the separate ingestion setup. These are explicit setup steps, not reasons to display invented results.
+Foundry shows **Configuration needed** until configured. Administration requires a signed administrator entitlement. Reporting is included in setup, but genuine telemetry may take time to arrive; empty reports are not fabricated health results. Complete the [Observability exercise](docs/observability.md#exercise-follow-a-deliberate-signal) to verify collection and ingestion.
 
 For individual deployment stages or macOS/Linux instructions, use the [deployment reference](docs/deployment-reference.md#deploy-all-workloads-and-the-app).
 
@@ -67,10 +69,13 @@ For individual deployment stages or macOS/Linux instructions, use the [deploymen
 After selecting a provisioned backend and signing in:
 
 ```powershell
+npm run validate:workspace -- --workspace-id '<your-workspace-guid>'
 npm run dev -- --workspace-id '<your-workspace-guid>'
 ```
 
 Open the URL printed by the dev command. Local development uses CLI-backed authentication and remote Fabric services; it is not an offline demo. Enabled services can be applied by the development workflow, so use an approved development workspace.
+
+When switching workspaces, run the full setup for the new target first. Reusing only an old compiled frontend does not retarget its Fabric IQ model; a runtime workspace mismatch is rejected rather than querying the previous model.
 
 Run `npm run typecheck` separately from `npm run build`: the frontend build uses `--noCheck` and does not establish type safety. Local success does not prove hosted or embedded sign-in works.
 

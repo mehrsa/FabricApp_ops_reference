@@ -9,6 +9,25 @@ OPERATIONS = {
     "browser.error", "browser.unhandled_rejection", "app.render",
     "rayfin_auth_claims", "askAssistant", "seedMyOrders",
 }
+STATUS_SCHEMA = (
+    "id string, checkedAt timestamp, windowStart timestamp, windowEnd timestamp, "
+    "lastEventAt timestamp, eventCount long, requestCount long, failedRequests long, "
+    "measuredRequests long, requestP95Ms double, browserFailures long, serverErrorLogs long, "
+    "pageViews long, probeSuccess boolean, probeStatus int, probeLatencyMs double, importedRows long"
+)
+
+
+def prepare_reporting(spark, delta_table, lakehouse_path):
+    schemas = {
+        "HealthEvents": "id string, occurredAt timestamp, signal string, operation string, outcome string, durationMs double, severity int",
+        "HealthTrend": "bucket timestamp, signal string, observed long, failed long",
+        "HealthStatus": STATUS_SCHEMA,
+    }
+    for table, schema in schemas.items():
+        location = f"{lakehouse_path}/Tables/{table}"
+        if not delta_table.isDeltaTable(spark, location):
+            spark.createDataFrame([], schema).write.format("delta").save(location)
+        spark.sql(f"CREATE TABLE IF NOT EXISTS {table} USING DELTA LOCATION '{location}'")
 
 
 def parse_time(value):
@@ -43,9 +62,15 @@ def normalize_record(row, signal, app_id):
 
 
 def run():
-    import requests
     import notebookutils
     from delta.tables import DeltaTable
+
+    if globals().get("PREPARE_ONLY", False):
+        prepare_reporting(spark, DeltaTable, LAKEHOUSE_PATH)
+        notebookutils.notebook.exit(json.dumps({"status": "prepared", "tables": ["HealthEvents", "HealthTrend", "HealthStatus"]}))
+        return
+
+    import requests
     from pyspark.sql import functions as F
     from pyspark.sql.types import StructType, StructField, StringType, TimestampType, DoubleType, IntegerType
 
@@ -159,12 +184,6 @@ def run():
         probe_success = False
         probe_status = 0
     probe_ms = (datetime.now(timezone.utc) - probe_start).total_seconds() * 1000
-    status_schema = (
-        "id string, checkedAt timestamp, windowStart timestamp, windowEnd timestamp, "
-        "lastEventAt timestamp, eventCount long, requestCount long, failedRequests long, "
-        "measuredRequests long, requestP95Ms double, browserFailures long, serverErrorLogs long, "
-        "pageViews long, probeSuccess boolean, probeStatus int, probeLatencyMs double, importedRows long"
-    )
     status = [(
         APP_ID, datetime.now(timezone.utc).replace(tzinfo=None), checked_at - timedelta(hours=24), checked_at,
         counts.lastEventAt, counts.eventCount, totals.requestCount, totals.failedRequests or 0,
@@ -172,7 +191,7 @@ def run():
         counts.browserFailures or 0, counts.serverErrorLogs or 0, counts.pageViews or 0,
         probe_success, probe_status, probe_ms, imported,
     )]
-    spark.createDataFrame(status, status_schema).write.format("delta").mode("overwrite").save(status_path)
+    spark.createDataFrame(status, STATUS_SCHEMA).write.format("delta").mode("overwrite").save(status_path)
     for table in ("HealthEvents", "HealthTrend", "HealthStatus"):
         spark.sql(f"CREATE TABLE IF NOT EXISTS {table} USING DELTA LOCATION '{LAKEHOUSE_PATH}/Tables/{table}'")
     notebookutils.notebook.exit(json.dumps({"status": "success", "importedRows": imported, "eventsLast24h": counts.eventCount, "probeSuccess": probe_success}))

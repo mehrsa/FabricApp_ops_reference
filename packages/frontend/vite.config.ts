@@ -12,6 +12,7 @@ import { defineConfig, type PluginOption } from 'vite';
 import license from 'rollup-plugin-license';
 
 import { resolve } from 'path';
+import { readWorkspaceBindings } from '../../scripts/workspace-bindings.mjs';
 
 const projectRoot = process.env.PROJECT_ROOT || import.meta.dirname;
 
@@ -49,75 +50,82 @@ const localNetworkAccessPlugin: PluginOption = {
 };
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [
-    react({
-      // Rayfin entities use TC39 Stage-3 decorators, which SWC rejects by
-      // default ("Expression expected" at `@entity()`). Enable them so the
-      // frontend can import entity classes at runtime, e.g. for
-      // getFieldConstraints() or toStandardSchema().
-      useAtYourOwnRisk_mutateSwcOptions({ jsc }) {
-        if (!jsc?.parser) return;
-        jsc.parser.decorators = true;
-        jsc.transform = { ...jsc.transform, decoratorVersion: '2022-03' };
+export default defineConfig(async () => {
+  const bindings = await readWorkspaceBindings(resolve(import.meta.dirname, '../../rayfin/.env'));
+  return {
+    define: {
+      'import.meta.env.VITE_HUB_WORKSPACE_ID': JSON.stringify(bindings.HUB_WORKSPACE_ID || ''),
+      'import.meta.env.VITE_HUB_METRICS_ID': JSON.stringify(bindings.HUB_METRICS_ID || ''),
+    },
+    plugins: [
+      react({
+        // Rayfin entities use TC39 Stage-3 decorators, which SWC rejects by
+        // default ("Expression expected" at `@entity()`). Enable them so the
+        // frontend can import entity classes at runtime, e.g. for
+        // getFieldConstraints() or toStandardSchema().
+        useAtYourOwnRisk_mutateSwcOptions({ jsc }) {
+          if (!jsc?.parser) return;
+          jsc.parser.decorators = true;
+          jsc.transform = { ...jsc.transform, decoratorVersion: '2022-03' };
+        },
+      }),
+      tailwindcss(),
+      rayfinLocalDev({ autoLogin: true, sourceActivity: true }),
+      localNetworkAccessPlugin,
+    ],
+    resolve: {
+      alias: {
+        '@': resolve(projectRoot, 'src'),
       },
-    }),
-    tailwindcss(),
-    rayfinLocalDev({ autoLogin: true, sourceActivity: true }),
-    localNetworkAccessPlugin,
-  ],
-  resolve: {
-    alias: {
-      '@': resolve(projectRoot, 'src'),
+      // Capability packages are linked during monorepo development. Force their
+      // React imports onto the app's instance so production builds cannot bundle
+      // a second dispatcher and fail hooks at runtime.
+      dedupe: ['react', 'react-dom'],
     },
-    // Capability packages are linked during monorepo development. Force their
-    // React imports onto the app's instance so production builds cannot bundle
-    // a second dispatcher and fail hooks at runtime.
-    dedupe: ['react', 'react-dom'],
-  },
-  build: {
-    commonjsOptions: {
-      include: [/node_modules/],
-    },
-    rollupOptions: {
-      plugins: [
-        license({
-          thirdParty: {
-            multipleVersions: true,
-            output: {
-              file: resolve(projectRoot, 'dist', 'THIRD_PARTY_NOTICES.txt'),
-              template(dependencies) {
-                if (dependencies.length === 0) {
-                  return 'No third-party dependencies.';
-                }
-                return (
-                  'This file was auto-generated at build time.\n\n' +
-                  dependencies
-                    .map((dep) => {
-                      const lines = [
-                        `${dep.name}@${dep.version}`,
-                        `License: ${dep.license || 'UNKNOWN'}`,
-                      ];
-                      if (dep.author) {
-                        lines.push(
-                          `Author: ${typeof dep.author === 'string' ? dep.author : dep.author.text()}`
-                        );
-                      }
-                      if (dep.noticeText) {
-                        lines.push('', 'NOTICE:', dep.noticeText.trim());
-                      }
-                      if (dep.licenseText) {
-                        lines.push('', dep.licenseText.trim());
-                      }
-                      return lines.join('\n');
-                    })
-                    .join('\n\n' + '='.repeat(60) + '\n\n')
-                );
+    build: {
+      commonjsOptions: {
+        include: [/node_modules/],
+      },
+      rollupOptions: {
+        plugins: [
+          license({
+            thirdParty: {
+              multipleVersions: true,
+              output: {
+                file: resolve(projectRoot, 'dist', 'THIRD_PARTY_NOTICES.txt'),
+                template(dependencies) {
+                  if (dependencies.length === 0) {
+                    return 'No third-party dependencies.';
+                  }
+                  return (
+                    'This file was auto-generated at build time.\n\n' +
+                    dependencies
+                      .map((dep) => {
+                        const lines = [
+                          `${dep.name}@${dep.version}`,
+                          `License: ${dep.license || 'UNKNOWN'}`,
+                        ];
+                        if (dep.author) {
+                          lines.push(
+                            `Author: ${typeof dep.author === 'string' ? dep.author : dep.author.text()}`
+                          );
+                        }
+                        if (dep.noticeText) {
+                          lines.push('', 'NOTICE:', dep.noticeText.trim());
+                        }
+                        if (dep.licenseText) {
+                          lines.push('', dep.licenseText.trim());
+                        }
+                        return lines.join('\n');
+                      })
+                      .join('\n\n' + '='.repeat(60) + '\n\n')
+                  );
+                },
               },
             },
-          },
-        }),
-      ],
+          }),
+        ],
+      },
     },
-  },
+  };
 });

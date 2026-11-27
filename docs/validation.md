@@ -28,6 +28,7 @@ Use disposable sample records/files. The checklist is independent of the order i
 | Clean-browser protected hosting, sign-in, and reload | Authentication gates app content; the restored session does not show stale-user content |
 | Fabric portal embedding and local sign-in | Each supported entry path works independently; local success does not replace hosted/embedded checks |
 | Four business analytics panels | Real source reads settle, formatting is correct, and provisioned demo values match their sources |
+| Workspace isolation | Binding validation passes for the selected workspace; all five source connectors, IQ model, notebook defaults/endpoints, and served runtime configuration identify that deployment, not an earlier workspace |
 | Mobile/desktop, keyboard, and light/dark mode | Usable layout, readable charts/tables, visible focus, and no app console errors |
 | Order create/reload/update/reload/delete/reload | Persistence follows every operation |
 | Operator access across two real users | Backend denies cross-owner reads/updates/deletes, forged-owner creates, and membership writes |
@@ -50,10 +51,11 @@ Record the deployment, UTC test window, actual results, and any untested paths i
 | Package restore fails | Approved package feed access and pinned dependencies; do not substitute SDK versions |
 | Claims unavailable | Dynamic claims support, deployed trusted provider, `WithSql` access, and unambiguous Memberships |
 | Lakehouse source attachment fails | Correct SQL endpoint binding, readiness, and source permissions; follow the [recovery procedure](deployment-reference.md#repeatability-and-safety) |
-| Semantic-model or IQ permission error | Correct literal/bound model and delegated caller permissions, not just the app role |
+| Semantic-model or IQ permission error | Correct provisioned model and delegated caller permissions, not just the app role |
+| Workspace binding error | Clear `HUB_*` shell overrides, provision/prepare the explicit target, validate bindings, and rebuild; never copy another workspace's generated files |
 | Foundry configuration needed | Three server-side secrets and compatible Azure OpenAI deployment |
 | Storage unavailable | Target environment support; do not build another upload backend |
-| Health unavailable | Admin claim, health connector target, SQL endpoint readiness/access, and existing tables |
+| Health unavailable | Admin claim, local `HUB_HEALTH_ENDPOINT_ID`, SQL endpoint readiness/access, and prepared tables; rerun full setup for the intended workspace rather than editing literal IDs |
 | Health empty or stale | Browser configuration/export, app-resource query access, notebook execution, checkpoint, and schedule expiry |
 | Deployment requests a destructive migration | Stop and review affected data; the wrapper does not approve data loss |
 

@@ -4,14 +4,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Connection, Request } from 'tedious';
 import { waitForLakehouseSqlEndpoint } from './provision-lakehouse.mjs';
+import { assertWorkspaceId, assertNoBindingOverrides, writeWorkspaceBindings } from './workspace-bindings.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-const workspaceId = args[args.indexOf('--workspace-id') + 1];
+const workspaceId = args[args.indexOf('--workspace-id') + 1]?.toLowerCase();
 const apply = args.includes('--apply');
-if (!args.includes('--workspace-id') || !/^[a-f\d-]{36}$/i.test(workspaceId)) {
+if (!args.includes('--workspace-id')) {
   throw new Error('Supply --workspace-id <GUID>. Add --apply to create and seed workloads.');
 }
+assertWorkspaceId(workspaceId);
+assertNoBindingOverrides();
 const base = 'https://api.fabric.microsoft.com/v1';
 const workspace = `${base}/workspaces/${workspaceId}`;
 const prefix = 'FabricOps';
@@ -227,14 +230,5 @@ const bindings = {
   HUB_METRICS_ID: metrics.id,
 };
 const envPath = path.join(root, 'rayfin', '.env');
-let env = '';
-try { env = await readFile(envPath, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-for (const [key, value] of Object.entries(bindings)) {
-  if (!value) throw new Error(`Missing provisioned binding ${key}.`);
-  const line = `${key}=${value}`;
-  env = new RegExp(`^${key}=.*$`, 'm').test(env)
-    ? env.replace(new RegExp(`^${key}=.*$`, 'm'), line)
-    : `${env.trimEnd()}\n${line}\n`;
-}
-await writeFile(envPath, env.trimStart());
+await writeWorkspaceBindings(envPath, bindings);
 console.log(JSON.stringify({ workspaceId, items: state, bindingsWritten: 'rayfin/.env' }, null, 2));

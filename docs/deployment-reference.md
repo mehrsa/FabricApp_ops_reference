@@ -64,6 +64,7 @@ Analytics connectors run in parallel. Fabric IQ uses the same Power BI model as 
 - The target region must enable dynamic claims and the claims provider's `WithSql` access. Direct Entra exchanges additionally require the delegated `Item.Execute.All` scope; ordinary Azure CLI tokens may lack it.
 - The semantic-model owner needs the tenant/capacity permissions for query execution. App users need item Execute access, and source permissions where delegated access requires them.
 - Fabric IQ requires its managed backend adapter to be available in the target Fabric environment and the caller to have access to the selected Power BI model. Connector authoring alone does not prove either condition.
+- Observability and server-written runtime configuration must be supported in the target environment. The deployment account needs app-resource telemetry query access (currently item Write), notebook execution permissions, and permission to create the reporting Lakehouse and schedule. Local settings cannot enable Fabric service-side gates.
 
 Repository access alone cannot grant cloud, package-feed, SQL, or tenant permissions. Do not make ordinary app users workspace administrators to open the app; workspace/SQL administrators can bypass app-level row policies.
 
@@ -83,11 +84,13 @@ npx rayfin login
 .\scripts\deploy.ps1 -WorkspaceId '<your-workspace-guid>' -Apply
 ```
 
-The wrapper provisions `FabricOpsWarehouse`, `FabricOpsLakehouse`, `FabricOpsInventory`, and `FabricOpsMetrics`; writes their bindings into ignored `rayfin\.env`; runs typecheck, build, lint, tests and pack validators; previews the exact workspace; and publishes using `rayfin up --json`. It checks every connector generation result and applies storage twice, requiring a no-change second apply. It never uses `--force` or silently reuses an unrecorded same-named app.
+The wrapper provisions `FabricOpsWarehouse`, `FabricOpsLakehouse`, `FabricOpsInventory`, and `FabricOpsMetrics`, then prepares `FabricOpsObservability` and its three reporting tables in that same workspace. Preparation needs no existing app or telemetry destination and does not overwrite existing tables.
 
-Warehouse, Lakehouse, and inventory must each report generation success. The semantic-model and Fabric IQ connectors intentionally report `skipped/non-graphql-connector` because they use native invocation routes; verify the former through the dashboard and the latter through the signed-in assistant before calling the deployment complete. Static validation covers the authored health visual specification, not the layout of the HTML/CSS business charts; both still require browser checks.
+It writes bindings into ignored `rayfin\.env`, verifies that every source connector uses those bindings, runs typecheck, build, lint, tests and pack validators, previews the exact workspace, and publishes using `rayfin up --json`. After verifying the returned workspace/app and all six connector results, it configures `FabricOpsTelemetryIngestion` for that specific deployed app, runs ingestion, and verifies its schedule. Storage is applied twice, requiring a no-change second apply, followed by the CLI endpoint-status check. It never uses `--force` or silently reuses an unrecorded same-named app.
 
-The main wrapper does not provision the observability Lakehouse or ingestion notebook. Follow the [Observability guide](observability.md) separately. Telemetry is already requested in the current configuration, so the target environment must support its service-side gate. Review the health connector's explicit workspace/endpoint IDs and the assistant's literal model GUID before promoting to another workspace.
+Warehouse, both Lakehouse SQL connectors (`lakehouse` and `health`), and inventory must each report generation success. The semantic-model and Fabric IQ connectors intentionally report `skipped/non-graphql-connector` because they use native invocation routes; verify them through the dashboard and signed-in assistant before calling the deployment complete. Static validation covers the authored health visual specification, not the layout of the HTML/CSS business charts; both still require browser checks.
+
+Rayfin allocates telemetry for the target app; no Application Insights connection string is copied from an earlier deployment. The reporting notebook's query/probe endpoints, app ID, OneLake path, and default Lakehouse workspace are all derived from the verified target. See the [Observability guide](observability.md) for collection limits and ingestion verification. The app can already be published if the later ingestion step fails; the wrapper stops and does not report reporting setup as complete.
 
 The CLI prints a protected hosting URL and a Fabric app link. Sign in, open **Order workbench**, and select **Initialize my orders** for a personal eight-order sample portfolio.
 
@@ -95,7 +98,10 @@ For macOS/Linux, run the underlying stages in the same order:
 
 ```text
 npm run provision -- --workspace-id <GUID>
+npm run observability:provision -- --workspace-id <GUID> --prepare
 npm run provision -- --workspace-id <GUID> --apply
+npm run observability:provision -- --workspace-id <GUID> --prepare --apply
+npm run validate:workspace -- --workspace-id <GUID>
 npm run typecheck
 npm run build
 npm run lint
@@ -104,8 +110,12 @@ npm run validate:functions
 npm run validate:visual
 npx rayfin up -n --workspace-id <GUID> --json
 npx rayfin up --workspace-id <GUID> --json
+# Inspect deployment.fabricWorkspaceId, deployment.rayfinItemId, and all six generate results before continuing.
+npm run observability:provision -- --workspace-id <GUID> --app-id <deployed-app-GUID> --apply
+npm run validate:workspace -- --workspace-id <GUID>
 npx rayfin up storage apply
 npx rayfin up storage apply
+npx rayfin up status --json
 ```
 
 ### Repeatability and safety
@@ -122,7 +132,17 @@ npx rayfin up connector apply --name lakehouse --verbose --json
 
 After the connector succeeds, rerun the original `deploy.ps1` command with the same workspace GUID and `-Apply` to complete the remaining checks. Preserve the workloads and `.provisioning` state. If the attachment continues to fail, check the SQL analytics endpoint, source bindings, and permissions rather than assuming every attachment error is a readiness delay; retain the reported `RootActivityId` for service investigation.
 
-The source connectors in `rayfin\rayfin.yml` use required `${HUB_*}` bindings rather than this deployment's IDs. Provisioning updates those bindings without overwriting authored connector schemas. Unset bindings fail closed. Shell environment variables override `rayfin\.env`; clear stale `HUB_*` shell overrides before switching workspaces. Do not rerun `connector add --yes` over the authored entities. The itemless Fabric IQ connector has no source binding; its assistant model GUID must be reviewed separately when changing workspaces, as described below.
+The source connectors in `rayfin\rayfin.yml` use required `${HUB_*}` bindings rather than a previous deployment's IDs. Business provisioning writes `HUB_WORKSPACE_ID`, `HUB_WAREHOUSE_ID`, `HUB_LAKEHOUSE_ENDPOINT_ID`, `HUB_INVENTORY_ID`, and `HUB_METRICS_ID`; reporting preparation writes `HUB_HEALTH_ENDPOINT_ID`. The endpoint IDs are SQL analytics endpoint IDs, not Lakehouse item IDs. Authored schemas and policies are preserved.
+
+Clear `HUB_*` shell overrides before provisioning: the scripts reject them before any remote writes. Workspace switches discard the old Health binding until the new reporting preparation succeeds. `npm run validate:workspace -- --workspace-id <GUID>` refuses missing bindings, a mismatched workspace, literal/alternate connector targets, or conflicting shell values. Do not rerun `connector add --yes` over authored entities.
+
+### Moving to your own workspace
+
+Run the full `deploy.ps1` workflow with the new workspace GUID. Do not copy `.provisioning`, `rayfin\.env`, `rayfin\.deployments.json`, or generated frontend configuration from somebody else's checkout. Those ignored files represent local provisioning/deployment state, not portable defaults. Existing deployments in other workspaces are not deleted or queried by the reporting preparation step.
+
+The frontend build reads the same `HUB_WORKSPACE_ID` and `HUB_METRICS_ID` used by the metrics connector. Fabric IQ checks that the compiled source workspace matches the client's resolved runtime workspace before invoking the model. Rebuild and deploy after changing workspaces; copying only a previous static bundle is intentionally rejected. The committed redirect allowlist contains local development origins only; the CLI adds the actual target hosting origin at deployment.
+
+For an existing test deployment affected by the old Health reference, update this checkout and rerun the full wrapper with that test workspace's GUID. It creates/reuses the local reporting resources, replaces the connector binding, and configures ingestion against the test app. It does not remove the old workspace's telemetry, Lakehouse, notebook, or schedule. Review any obsolete schedule separately with its owner; disabling telemetry is not a repair step.
 
 Warehouse and Lakehouse metadata do not report primary keys; their entities are deliberately keyless and read-only. No foreign keys were reported, so no relationships were invented.
 
@@ -156,7 +176,7 @@ Open **AI assistant**, then choose **Assistant provider**. Foundry remains the d
 
 Select the **Fabric IQ** provider and try **What is total revenue by region?**, followed by **Which region has the highest revenue?** The current target is the verified synthetic `FabricOpsMetrics` model.
 
-The connector is itemless: `fabriciqmcp`, delegated auth, literal `executeQuery`, and `config: {}`. No direct Fabric IQ endpoint or credentials are configured. The existing authenticated Rayfin client invokes `<app API base>/connector-invoke/fabriciq`; the managed adapter resolves the upstream service. The model GUID is an explicit `AskPowerBI` argument, currently `metricsArtifactId` in `packages\frontend\src\components\assistant.tsx`. Before deploying to another workspace, verify its intended model and update that GUID; provisioning source bindings does not change this literal.
+The connector is itemless: `fabriciqmcp`, delegated auth, literal `executeQuery`, and `config: {}`. No direct Fabric IQ endpoint or credentials are configured. The existing authenticated Rayfin client invokes `<app API base>/connector-invoke/fabriciq`; the managed adapter resolves the upstream service. The explicit `AskPowerBI` model argument comes from the provisioned `HUB_METRICS_ID`, not a literal in application code. The app-owned Vite mapping exposes only the workspace/model GUIDs, not credentials; it is separate from Rayfin's runtime telemetry configuration. Missing or mismatched workspace bindings produce an actionable error without calling IQ.
 
 Follow-ups preserve complete terminal tool results in the IQ history. **New conversation** clears that history. Conversations remain in page state only and are lost when leaving the assistant page or reloading. Progress is shown when supplied; **Stop response** requests cooperative cancellation and discards stale callbacks. The read-only service may still finish. Each service invocation has a five-minute timeout, not an overall task deadline.
 
