@@ -6,6 +6,88 @@ import { getRemoteTelemetryQueryUrl, getRemoteEndpoint, getActiveDeploymentEnvVa
 import { waitForLakehouseSqlEndpoint } from './provision-lakehouse.mjs';
 import { assertNoBindingOverrides, resolveObservabilityTarget, writeWorkspaceBindings } from './workspace-bindings.mjs';
 
+const signals = 'requests|dependencies|pageViews|traces|exceptions|customEvents';
+const safeCode = value => typeof value === 'string' && /^[a-z\d_.-]{1,100}$/i.test(value) ? value : undefined;
+const safeRequestId = value => typeof value === 'string' && /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(value) ? value : undefined;
+
+export async function checkTelemetryQuery({ workspaceId, appId, queryUrl }, {
+  fetcher = fetch,
+  getToken = getAuthenticatedToken,
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
+  if (!queryUrl || !new URL(queryUrl).pathname.endsWith(`/workspaces/${workspaceId}/appBackends/${appId}/__private/telemetry-query`)) {
+    throw new Error('Telemetry preflight does not belong to the selected workspace/app.');
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetcher(queryUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${(await getToken()).token}`,
+        'x-ms-workload-resource-moniker': appId,
+        'Content-Type': 'application/json',
+        Accept: 'application/x-ndjson',
+      },
+      body: JSON.stringify({ kql: 'requests | take 1 | project timestamp', timespan: 'PT1H', maxRows: 1 }),
+      signal: AbortSignal.timeout(60000),
+    });
+    if (response.ok) {
+      const text = await response.text();
+      for (const line of text.split(/\r?\n/).filter(line => line.trim())) {
+        let row;
+        try { row = JSON.parse(line); } catch { throw new Error('Telemetry preflight returned an invalid response. Verify the app telemetry adapter before starting ingestion.'); }
+        if (!row || Array.isArray(row) || typeof row !== 'object') throw new Error('Telemetry preflight returned an invalid response.');
+      }
+      return;
+    }
+    const body = await response.json().catch(() => ({}));
+    const payload = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+    const code = safeCode(payload.code || payload.errorCode || payload.error?.code);
+    const requestId = safeRequestId(response.headers.get('requestid') || response.headers.get('x-ms-root-activity-id') || payload.requestId);
+    const retriable = response.status === 429 || (response.status >= 500 && (payload.isRetriable === true || payload.error?.isRetriable === true));
+    if (retriable && attempt < 2) {
+      const seconds = Number(response.headers.get('retry-after'));
+      await wait(Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 30) * 1000 : 15000);
+      continue;
+    }
+    throw new Error(`Telemetry preflight failed: HTTP ${response.status}${code ? `; code ${code}` : ''}${requestId ? `; RequestId ${requestId}` : ''}. Ingestion was not started. Check this app's telemetry provisioning/query adapter and item Write permission, then rerun ingestion for the same workspace/app. Do not delete resources or disable telemetry.`);
+  }
+}
+
+export async function readNotebookTelemetryFailure({ workspaceId, notebookId, jobId }, {
+  fetcher = fetch,
+  getToken = getAuthenticatedToken,
+} = {}) {
+  try {
+    const base = `https://api.fabric.microsoft.com/v1/workspaces/${workspaceId}/notebooks/${notebookId}/livySessions`;
+    const headers = { Authorization: `Bearer ${(await getToken()).token}` };
+    const options = { headers, signal: AbortSignal.timeout(15000) };
+    let url = base;
+    let session;
+    for (let page = 0; url && page < 5; page++) {
+      if (new URL(url).origin !== 'https://api.fabric.microsoft.com' || new URL(url).pathname !== new URL(base).pathname) return undefined;
+      const response = await fetcher(url, options);
+      if (!response.ok) return undefined;
+      const result = await response.json();
+      session = result.value?.find(value => value.jobInstanceId === jobId);
+      if (session) break;
+      url = result.continuationUri;
+    }
+    if (!session || !safeRequestId(session.livyId) || !/^application_\d+_\d+$/.test(session.sparkApplicationId)) return undefined;
+    const response = await fetcher(`${base}/${session.livyId}/applications/${session.sparkApplicationId}/logs?type=driver&fileName=stdout&isDownload=true&isPartial=true&offset=0&size=65536`, {
+      headers, signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) return undefined;
+    const text = await response.text();
+    const match = text.match(new RegExp(`RuntimeError: Telemetry query for (${signals}) failed: HTTP (\\d{3})([^\\r\\n]{0,400})`));
+    if (!match) return undefined;
+    const code = safeCode(match[3].match(/; code ([a-z\d_.-]+)/i)?.[1]);
+    const requestId = safeRequestId(match[3].match(/; RequestId ([a-f\d-]+)/i)?.[1]);
+    return `Telemetry query for ${match[1]} failed: HTTP ${match[2]}${code ? `; code ${code}` : ''}${requestId ? `; RequestId ${requestId}` : ''}. Check the app telemetry adapter and notebook owner's item Write permission before retrying.`;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createObservabilityNotebook({ workspaceId, lakehouse, source, prepare, appId, queryUrl, probeUrl }) {
   if (!prepare) {
     const prefix = `/workspaces/${workspaceId}/appBackends/${appId}/__private/`;
@@ -141,6 +223,10 @@ async function main() {
     ? 'Plan: dedicated FabricOpsObservability Lakehouse; prepare empty reporting tables without replacing existing data; bind its SQL endpoint. No telemetry queries or schedule creation.'
     : 'Plan: configure FabricOpsTelemetryIngestion for this app; 15-minute schedule after a verified ingestion run. Sanitized records retained for 30 days; 24-hour reports.');
   if (!apply) process.exit(0);
+  if (!prepare) {
+    await checkTelemetryQuery({ workspaceId, appId, queryUrl: getRemoteTelemetryQueryUrl() });
+    console.log('App-scoped telemetry query preflight passed. This verifies query access, not event ingestion or the notebook execution identity.');
+  }
   const lakehouse = await ensure('FabricOpsObservability', 'Lakehouse', 'lakehouses');
   state.lakehouseId = lakehouse.id;
   await save();
@@ -197,7 +283,12 @@ async function main() {
       completed = true;
       break;
     }
-    if (['Failed', 'Cancelled', 'Deduped'].includes(job.status)) throw new Error(`Notebook ${job.status}: ${job.failureReason?.errorCode || 'Inspect the notebook run in Fabric for the sanitized failure details.'}`);
+    if (['Failed', 'Cancelled', 'Deduped'].includes(job.status)) {
+      const detail = await readNotebookTelemetryFailure({
+        workspaceId, notebookId: notebookItem.id, jobId: new URL(running.pending).pathname.split('/').pop(),
+      });
+      throw new Error(`Notebook ${prepare ? 'preparation' : 'ingestion'} ${job.status}: ${job.failureReason?.errorCode || 'job-failed'}.${detail ? ` ${detail}` : ' Open the failed notebook run and inspect its cell error/driver stdout; the session cancellation code is not the underlying cause.'} Notebook ${notebookItem.id}; job ${new URL(running.pending).pathname.split('/').pop()}. Existing resources and saved state were preserved.`);
+    }
     if (attempt % 4 === 0) console.log(`Notebook status: ${job.status}`);
   }
   if (!completed) throw new Error('Notebook is still running. Inspect the saved job before enabling a schedule.');

@@ -57,6 +57,8 @@ npm run observability:provision -- --workspace-id '<your-workspace-guid>' --app-
 
 `--workspace-id` is required for both phases. Ingestion rejects an active deployment in another workspace or a different `--app-id`; it never silently selects the old recorded app. The notebook's app ID, telemetry-query and probe URLs, OneLake path, and default Lakehouse workspace are checked against the target.
 
+Before starting Spark, ingestion makes a small app-scoped telemetry query projecting only a timestamp. An empty successful response proves query access, not telemetry collection. Throttling and explicitly retriable server failures get at most three attempts; unclassified HTTP 500 responses, permission errors, and unsupported features stop with the available service code/request ID. The CLI preflight does not prove the notebook execution identity's access.
+
 The script manages `FabricOpsObservability`, `FabricOpsTelemetryIngestion`, and a 15-minute schedule created only after a successful ingestion run, not the empty-table preparation run. It saves state in ignored `.provisioning\<workspace-guid>-observability.json`, rejects conflicting ownership or a different recorded app, and records the schedule's end date. A newly created schedule ends after one year; monitor and renew it through approved schedule administration rather than assuming it runs forever.
 
 The `health` connector already uses `${HUB_WORKSPACE_ID}` and `${HUB_HEALTH_ENDPOINT_ID}`. Do not edit source-code GUIDs or substitute the Lakehouse item ID for its SQL endpoint ID. The standalone reporting command does not publish the app: after changing bindings, use the full wrapper to apply the connector and rebuild the frontend. For a failed ingestion step after successful deployment, rerun ingestion for that same verified app; a full source reset is unnecessary.
@@ -104,6 +106,20 @@ A flush, build, deployment, or successful empty query is not ingestion proof. If
 ## Troubleshooting and data loss
 
 Distinguish missing runtime configuration, emission/export failure, ingestion delay, query permissions, notebook failure, SQL endpoint readiness, and stale scheduling. Inspect the actual failure rather than hiding it behind loading.
+
+### `System_Cancelled_Session_Statements_Failed`
+
+This is a Spark session cancellation wrapper, not the underlying notebook exception. The deployment script identifies preparation versus ingestion and, when available, reads a bounded portion of the exact job's driver stdout to extract the telemetry HTTP status, service code, and request ID. It does not print arbitrary notebook output or provider response bodies. If logs are unavailable, use the reported notebook/job IDs to open that failed run in Fabric and inspect its cell error or driver stdout.
+
+If the underlying error is `Telemetry query for requests failed: HTTP 500`, check the target app's Rayfin telemetry provisioning/query adapter and the notebook owner's item Write permission. A query that succeeds later suggests a temporary service/readiness problem, but does not prove the cause of the original HTTP 500. Do not repeatedly rerun Spark or reset resources to hide a permanent configuration or permission failure.
+
+After query access recovers, resume just ingestion from the affected checkout:
+
+```powershell
+npm run observability:provision -- --workspace-id '<same-workspace-guid>' --app-id '<same-deployed-app-guid>' --apply
+```
+
+The existing app, Lakehouse, tables, and saved provisioning state are reused. A schedule is created only after successful ingestion. Then rerun the full deployment wrapper for that same workspace to finish any later validation/storage steps it did not reach. Do not delete `.provisioning`, recreate the workspace, or disable telemetry as a recovery step.
 
 Disabling telemetry and deploying **deletes the allocated observability resource and access to its historical telemetry**. Do not use that as a reset exercise. It requires explicit owner approval; re-enabling creates an empty resource.
 

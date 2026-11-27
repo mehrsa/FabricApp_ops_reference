@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import re
 from datetime import datetime, timedelta, timezone
 
 
@@ -59,6 +60,26 @@ def normalize_record(row, signal, app_id):
         "durationMs": duration,
         "severity": severity,
     }
+
+def telemetry_query_error(signal, response):
+    try:
+        payload = response.json()
+    except (ValueError, TypeError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    nested = payload.get("error")
+    nested = nested if isinstance(nested, dict) else {}
+    code = payload.get("code") or payload.get("errorCode") or nested.get("code")
+    code = code if isinstance(code, str) and re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", code) else None
+    request_id = response.headers.get("requestid") or response.headers.get("x-ms-root-activity-id") or payload.get("requestId")
+    request_id = request_id if isinstance(request_id, str) and re.fullmatch(r"[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}", request_id) else None
+    details = f"Telemetry query for {signal} failed: HTTP {response.status_code}"
+    if code:
+        details += f"; code {code}"
+    if request_id:
+        details += f"; RequestId {request_id}"
+    return RuntimeError(details + ". Check notebook owner permissions and the app telemetry service. No checkpoint was advanced.")
 
 
 def run():
@@ -122,7 +143,7 @@ def run():
             timeout=90, allow_redirects=False,
         )
         if response.status_code != 200:
-            raise RuntimeError(f"Telemetry query for {signal} failed: HTTP {response.status_code}. Check notebook owner permissions and the app telemetry service.")
+            raise telemetry_query_error(signal, response)
         rows = [json.loads(line) for line in response.text.splitlines() if line.strip()]
         if len(rows) >= 10000:
             if right - left <= timedelta(seconds=1):

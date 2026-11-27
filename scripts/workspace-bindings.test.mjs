@@ -9,7 +9,7 @@ import {
   assertNoBindingOverrides, readWorkspaceBindings, writeWorkspaceBindings,
   validateWorkspaceBindings, resolveObservabilityTarget, sourceBindings,
 } from './workspace-bindings.mjs';
-import { createObservabilityNotebook } from './provision-observability.mjs';
+import { checkTelemetryQuery, createObservabilityNotebook, readNotebookTelemetryFailure } from './provision-observability.mjs';
 
 const require = createRequire(new URL('../packages/frontend/package.json', import.meta.url));
 const { parse } = require('yaml');
@@ -22,6 +22,90 @@ const endpoint = '30000000-0000-0000-0000-000000000002';
 const bindings = workspaceId => ({
   HUB_WORKSPACE_ID: workspaceId,
   ...Object.fromEntries(Object.values(sourceBindings).map(key => [key, endpoint])),
+});
+const queryTarget = {
+  workspaceId: workspaceB, appId: appB,
+  queryUrl: `https://api.fabric.microsoft.com/v1/workspaces/${workspaceB}/appBackends/${appB}/__private/telemetry-query`,
+};
+const getToken = async () => ({ token: 'test-only' });
+
+test('telemetry preflight bounds retries to throttling or explicitly retriable service failures and accepts an empty resource', async () => {
+  const responses = [
+    new Response('{}', { status: 429, headers: { 'retry-after': '2' } }),
+    new Response(JSON.stringify({ isRetriable: true }), { status: 500 }),
+    new Response(''),
+  ];
+  const delays = [];
+  const requests = [];
+  await checkTelemetryQuery(queryTarget, {
+    getToken,
+    fetcher: async (url, options) => { requests.push({ url, options }); return responses.shift(); },
+    wait: async ms => delays.push(ms),
+  });
+  assert.deepEqual(delays, [2000, 15000]);
+  assert.equal(requests.length, 3);
+  assert.equal(JSON.parse(requests[0].options.body).kql, 'requests | take 1 | project timestamp');
+  assert.equal(requests[0].options.headers['x-ms-workload-resource-moniker'], appB);
+  await assert.rejects(checkTelemetryQuery({ ...queryTarget, workspaceId: workspaceA }, {
+    getToken: () => assert.fail('A mismatched target must not acquire a token'),
+  }), /selected workspace\/app/);
+});
+
+test('unclassified server errors and permission failures stop preflight without leaking provider payloads', async () => {
+  for (const [status, payload] of [
+    [500, { code: 'TelemetryQueryFailed', requestId: appA, message: 'private provider payload' }],
+    [403, { code: 'Forbidden', isRetriable: true, message: 'private provider payload' }],
+    [500, null],
+  ]) {
+    let calls = 0;
+    await assert.rejects(checkTelemetryQuery(queryTarget, {
+      getToken,
+      fetcher: async () => { calls++; return new Response(JSON.stringify(payload), { status }); },
+      wait: () => assert.fail('Unclassified or permission errors must not retry'),
+    }), error => {
+      assert.match(error.message, new RegExp(`HTTP ${status}`));
+      assert.match(error.message, /Ingestion was not started/);
+      assert.doesNotMatch(error.message, /private provider payload/);
+      if (payload?.code) assert.match(error.message, new RegExp(payload.code));
+      if (payload?.requestId) assert.match(error.message, new RegExp(payload.requestId));
+      return true;
+    });
+    assert.equal(calls, 1);
+  }
+});
+
+test('failed notebook diagnostics select the exact job and expose only its telemetry exception', async () => {
+  const urls = [];
+  const responses = [
+    Response.json({ value: [{ jobInstanceId: appA, livyId: appA, sparkApplicationId: 'application_1_1' }], continuationUri: `https://api.fabric.microsoft.com/v1/workspaces/${workspaceB}/notebooks/${endpoint}/livySessions?continuationToken=next` }),
+    Response.json({ value: [{ jobInstanceId: appB, livyId: appB, sparkApplicationId: 'application_2_1' }] }),
+    new Response(`private unrelated output\nRuntimeError: Telemetry query for requests failed: HTTP 500; code AdapterNotReady; RequestId ${appA}. Check the app telemetry service.\nprivate provider payload`),
+  ];
+  const message = await readNotebookTelemetryFailure({ workspaceId: workspaceB, notebookId: endpoint, jobId: appB }, {
+    getToken,
+    fetcher: async url => { urls.push(url); return responses.shift(); },
+  });
+  assert.match(message, /HTTP 500; code AdapterNotReady/);
+  assert.match(message, new RegExp(appA));
+  assert.doesNotMatch(message, /private/);
+  assert.match(urls[2], new RegExp(`/livySessions/${appB}/applications/application_2_1/`));
+  assert.match(urls[2], /size=65536/);
+});
+
+test('unavailable notebook logs never hide the original failure or follow another notebook target', async () => {
+  assert.equal(await readNotebookTelemetryFailure({ workspaceId: workspaceB, notebookId: endpoint, jobId: appB }, {
+    getToken,
+    fetcher: async () => new Response('', { status: 403 }),
+  }), undefined);
+  let calls = 0;
+  assert.equal(await readNotebookTelemetryFailure({ workspaceId: workspaceB, notebookId: endpoint, jobId: appB }, {
+    getToken,
+    fetcher: async () => {
+      calls++;
+      return Response.json({ value: [], continuationUri: `https://api.fabric.microsoft.com/v1/workspaces/${workspaceA}/notebooks/${endpoint}/livySessions` });
+    },
+  }), undefined);
+  assert.equal(calls, 1);
 });
 
 test('switches workspace bindings without retaining the old health endpoint or replacing unrelated settings', async () => {
