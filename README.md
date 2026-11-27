@@ -25,7 +25,7 @@ Orders and analytics use separate datasets; documents stay private; assistants p
 | PowerShell 5.1+ or 7, Azure CLI, and Rayfin sign-in | Run the deployment wrapper against your intended tenant |
 | Access to the approved Microsoft npm package feed | Restore the pinned SDK dependencies; never commit registry credentials |
 | A Fabric-capacity-backed workspace with the required features enabled | Fabric Apps, SQL Database, Warehouse, Lakehouse, semantic models, OneLake, dynamic claims, and Observability |
-| Provisioning and source permissions | Create/seed the demo items, access SQL and OneLake, execute semantic-model queries, and use the managed Fabric IQ adapter |
+
 
 See [detailed prerequisites](docs/deployment-reference.md#prerequisites) for tenant scopes and permission boundaries. If Storage or another required service is unavailable in your environment, resolve that prerequisite rather than substituting another backend.
 
