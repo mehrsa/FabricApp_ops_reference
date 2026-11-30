@@ -24,8 +24,6 @@ services:
       - http://localhost:5173
       - http://localhost:5174
       - http://127.0.0.1:5174
-      - https://exact-oak-7b445da49c-westcentralus.webapp.msit.fabricapps.net
-      - https://quail-edge-5b1c1c3c7d-westcentralus.webapp.msit.fabricapps.net
   data:
     enabled: true
     path: packages/data
@@ -98,8 +96,8 @@ connectors:
   - name: health
     type: fabric-sqlanalytics
     config:
-      workspaceId: 4487f23b-acbd-4281-9f4c-0b12c4a76c7c
-      itemId: a8dc8aea-c40e-4c96-ab79-26e8b30b4ec9
+      workspaceId: ${HUB_WORKSPACE_ID}
+      itemId: ${HUB_HEALTH_ENDPOINT_ID}
     auth:
       type: application
     operations:

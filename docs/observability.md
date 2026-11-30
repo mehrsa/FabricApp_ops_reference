@@ -28,27 +28,40 @@ The app uses 100% sampling, disables SDK-managed browser storage and managed use
 
 ## Configure the Fabric reporting layer
 
-Prerequisites: an approved recorded app deployment with supported Rayfin telemetry, permission to query that app's allocated resource (currently item Write), and permission to create/run the dedicated Lakehouse and notebook.
+The main [deployment workflow](deployment-reference.md#deploy-all-workloads-and-the-app) includes reporting setup. All reporting resources belong to the explicitly selected workspace; no notebook, endpoint, or telemetry destination is inherited from a previous workspace.
 
-From the repository root, verify the active deployment and inspect the printed target:
+Prerequisites: supported Rayfin telemetry and server runtime configuration in the target environment, permission to query the deployed app's allocated resource (currently item Write), and permission to create/run the dedicated Lakehouse, notebook, and schedule. Preparation can run before the app exists.
 
-```powershell
-# Read-only target and provisioning plan.
-npm run observability:provision
-```
-
-Only after confirming the app and workspace:
+For individual stages, run from the repository root. First prepare the reporting source after business provisioning, before deploying:
 
 ```powershell
-# Creates/updates resources, runs ingestion, and verifies its schedule.
-npm run observability:provision -- --apply
+# Read-only target and preparation plan.
+npm run observability:provision -- --workspace-id '<your-workspace-guid>' --prepare
+
+# After approval: create/reuse the local reporting tables and bind their SQL endpoint.
+npm run observability:provision -- --workspace-id '<your-workspace-guid>' --prepare --apply
+npm run validate:workspace -- --workspace-id '<your-workspace-guid>'
 ```
 
-Unlike `deploy.ps1`, this command uses the **active recorded deployment**, not a `--workspace-id` argument. Do not invent a target flag.
+Preparation uses no app ID or telemetry query endpoint. It creates empty `HealthEvents`, `HealthTrend`, and `HealthStatus` tables only if absent, registers them in the reporting Lakehouse, and writes `HUB_HEALTH_ENDPOINT_ID` into ignored `rayfin\.env`. Existing reporting data is not replaced; an already prepared notebook and schedule are left intact. Empty tables make first-time connector deployment possible without presenting invented healthy snapshots.
 
-The script manages `FabricOpsObservability`, `FabricOpsTelemetryIngestion`, and a 15-minute schedule created only after a successful first notebook run. It saves state in ignored `.provisioning\<workspace-guid>-observability.json`, rejects conflicting resource ownership, and records the schedule's end date. A newly created schedule ends after one year; monitor and renew it through approved schedule administration rather than assuming it runs forever.
+Preview and deploy the app to that same workspace through the [deployment workflow](deployment-reference.md#deploy-all-workloads-and-the-app). Then verify the returned app ID and configure ingestion:
 
-**Bind the reports separately:** use the verified workspace ID and **SQL analytics endpoint ID** printed by provisioning to review/update the existing `health` connector configuration in `rayfin\rayfin.yml`. The script does not author connector bindings or deploy the frontend. Preserve the authored health schemas and their admin-only policies. Preview and deploy the reviewed change to the same confirmed workspace using the [deployment workflow](deployment-reference.md#deploy-all-workloads-and-the-app); do not replace the endpoint ID with the Lakehouse item ID.
+```powershell
+# Read-only ingestion plan; the active recorded app must match both IDs.
+npm run observability:provision -- --workspace-id '<your-workspace-guid>' --app-id '<deployed-app-guid>'
+
+# After approval: configure this app's notebook, run ingestion, and verify scheduling.
+npm run observability:provision -- --workspace-id '<your-workspace-guid>' --app-id '<deployed-app-guid>' --apply
+```
+
+`--workspace-id` is required for both phases. Ingestion rejects an active deployment in another workspace or a different `--app-id`; it never silently selects the old recorded app. The notebook's app ID, telemetry-query and probe URLs, OneLake path, and default Lakehouse workspace are checked against the target.
+
+Before starting Spark, ingestion makes a small app-scoped telemetry query projecting only a timestamp. An empty successful response proves query access, not telemetry collection. Throttling and explicitly retriable server failures get at most three attempts; unclassified HTTP 500 responses, permission errors, and unsupported features stop with the available service code/request ID. The CLI preflight does not prove the notebook execution identity's access.
+
+The script manages `FabricOpsObservability`, `FabricOpsTelemetryIngestion`, and a 15-minute schedule created only after a successful ingestion run, not the empty-table preparation run. It saves state in ignored `.provisioning\<workspace-guid>-observability.json`, rejects conflicting ownership or a different recorded app, and records the schedule's end date. A newly created schedule ends after one year; monitor and renew it through approved schedule administration rather than assuming it runs forever.
+
+The `health` connector already uses `${HUB_WORKSPACE_ID}` and `${HUB_HEALTH_ENDPOINT_ID}`. Do not edit source-code GUIDs or substitute the Lakehouse item ID for its SQL endpoint ID. The standalone reporting command does not publish the app: after changing bindings, use the full wrapper to apply the connector and rebuild the frontend. For a failed ingestion step after successful deployment, rerun ingestion for that same verified app; a full source reset is unnecessary.
 
 ## Storage and report semantics
 
@@ -79,18 +92,34 @@ Use an approved development/validation environment; do not emit a test event on 
 3. Query the app's allocated resource from the repository root:
 
 ```powershell
-npx rayfin telemetry query "customEvents | where name == 'observability.smoke_test' | project timestamp, name | order by timestamp desc | take 10" --timespan PT1H --max-rows 10 --json
+npx rayfin telemetry query "customEvents | where name == 'observability.smoke_test' | project timestamp, name, customDimensions | order by timestamp desc | take 10" --timespan PT1H --max-rows 10 --json
 ```
 
 4. After a successful notebook run, inspect the Lakehouse's `HealthEvents` and `HealthStatus`, then open **Administration** as a test administrator and select **Refresh health**.
 
 **Expected result:** the deliberate signal becomes queryable in the correct resource, sanitized records persist in Fabric, and the report checkpoint advances. Event names are not retained as a separate column in `HealthEvents`, so use timestamp/signal to inspect the sanitized record; do not expect the smoke-test name in the UI. The latest-25 table may not include every event.
 
+Confirm the served `rayfin.config.json` workspace/item IDs and the smoke event's `fabric.workspace.id` / `fabric.item.id` properties identify this deployment. Inspect the reporting notebook's default Lakehouse workspace and query/probe paths in Fabric as well. Event properties are diagnostic client-supplied values; the app-associated query service, not those attributes, selects and authorizes the telemetry resource.
+
 A flush, build, deployment, or successful empty query is not ingestion proof. If you did not invoke the helper, verify the observed `app.health` records instead of expecting a smoke-test row.
 
 ## Troubleshooting and data loss
 
 Distinguish missing runtime configuration, emission/export failure, ingestion delay, query permissions, notebook failure, SQL endpoint readiness, and stale scheduling. Inspect the actual failure rather than hiding it behind loading.
+
+### `System_Cancelled_Session_Statements_Failed`
+
+This is a Spark session cancellation wrapper, not the underlying notebook exception. The deployment script identifies preparation versus ingestion and, when available, reads a bounded portion of the exact job's driver stdout to extract the telemetry HTTP status, service code, and request ID. It does not print arbitrary notebook output or provider response bodies. If logs are unavailable, use the reported notebook/job IDs to open that failed run in Fabric and inspect its cell error or driver stdout.
+
+If the underlying error is `Telemetry query for requests failed: HTTP 500`, check the target app's Rayfin telemetry provisioning/query adapter and the notebook owner's item Write permission. A query that succeeds later suggests a temporary service/readiness problem, but does not prove the cause of the original HTTP 500. Do not repeatedly rerun Spark or reset resources to hide a permanent configuration or permission failure.
+
+After query access recovers, resume just ingestion from the affected checkout:
+
+```powershell
+npm run observability:provision -- --workspace-id '<same-workspace-guid>' --app-id '<same-deployed-app-guid>' --apply
+```
+
+The existing app, Lakehouse, tables, and saved provisioning state are reused. A schedule is created only after successful ingestion. Then rerun the full deployment wrapper for that same workspace to finish any later validation/storage steps it did not reach. Do not delete `.provisioning`, recreate the workspace, or disable telemetry as a recovery step.
 
 Disabling telemetry and deploying **deletes the allocated observability resource and access to its historical telemetry**. Do not use that as a reset exercise. It requires explicit owner approval; re-enabling creates an empty resource.
 

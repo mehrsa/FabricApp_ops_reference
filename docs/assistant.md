@@ -17,7 +17,7 @@ AI output is untrusted and must be reviewed. Neither route offers write tools.
 
 The app uses the native, itemless `fabriciqmcp` connector with delegated auth, `executeQuery`, and `config: {}`. Rayfin's managed adapter resolves the upstream service; no published Fabric Data Agent endpoint is used.
 
-**Before changing workspaces:** verify the intended semantic model and update `metricsArtifactId` in `packages\frontend\src\components\assistant.tsx`. The business source-binding provisioner does not update this literal model GUID.
+**Workspace-local model:** provisioning writes `HUB_METRICS_ID` and `HUB_WORKSPACE_ID` into ignored `rayfin\.env`. The frontend build uses those same bindings for the explicit IQ model argument, so IQ and the revenue panel target the same provisioned model. Run the full setup and rebuild when changing workspaces; no application-code GUID edits are needed. If the compiled source workspace does not match the resolved runtime workspace, the app refuses the request instead of querying the previous model.
 
 The backend adapter must be supported in the target environment, and the caller must have the applicable model permissions. `appRole=admin` does not grant those permissions.
 

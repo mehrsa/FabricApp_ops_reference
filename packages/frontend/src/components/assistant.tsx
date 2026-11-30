@@ -12,7 +12,6 @@ import { getRayfinClient } from '@/lib/rayfin-client';
 import { Failure, Panel } from './feature';
 
 type Provider = 'foundry' | 'fabriciq';
-const metricsArtifactId = 'c9c981c6-35a8-495a-9fe9-31a67a648607';
 
 function iqAnswerText(block: unknown): string | undefined {
   if (!block || typeof block !== 'object' || !('type' in block) || block.type !== 'text' || !('text' in block) || typeof block.text !== 'string') return undefined;
@@ -92,6 +91,12 @@ export function Assistant() {
       const client = await getRayfinClient();
       if (!isCurrent()) return;
       if (isIq) {
+        const metricsArtifactId = import.meta.env.VITE_HUB_METRICS_ID;
+        const sourceWorkspaceId = import.meta.env.VITE_HUB_WORKSPACE_ID;
+        if (!/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(metricsArtifactId || '') || !sourceWorkspaceId || sourceWorkspaceId.toLowerCase() !== client.runtimeConfig?.workspaceId?.toLowerCase()) {
+          setError('Fabric IQ has no model binding for this workspace. Run the deployment setup for this workspace and rebuild the app; no other workspace model will be used.');
+          return;
+        }
         iqClient = createFabricIqMcpConnectorClient(client.connectors.fabriciq);
         const response = await iqClient.ask(metricsArtifactId, [
           ...messages,

@@ -21,7 +21,7 @@ The Warehouse and business Lakehouse entities are deliberately keyless and read-
 
 ## Source bindings and permissions
 
-Provisioning writes the required `${HUB_*}` bindings into ignored `rayfin\.env`. Shell variables override that file: clear stale overrides when changing workspaces. Unset bindings fail closed.
+Provisioning writes the required `${HUB_*}` bindings into ignored `rayfin\.env` for the explicitly selected workspace. Clear `HUB_*` shell overrides before provisioning; the scripts reject them before remote writes. Run `npm run validate:workspace -- --workspace-id <GUID>` to check the bindings before deployment or local development. Unset or mismatched bindings fail closed. Fabric IQ uses the same provisioned model binding as the revenue panel; Health has its own local reporting endpoint.
 
 Delegated semantic-model access requires the caller's applicable source permissions. An app administrator claim does not grant Power BI permissions. Do not rerun connector authoring commands over the existing schemas merely to change a binding.
 

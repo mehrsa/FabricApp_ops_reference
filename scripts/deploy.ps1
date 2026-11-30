@@ -23,12 +23,15 @@ function Invoke-Captured {
 
 if (-not $Apply) {
     Invoke-Checked npm @('run', 'provision', '--', '--workspace-id', $workspace)
-    Write-Host 'With -Apply: provision the four demo workloads, bind connectors, validate, preview the exact target, publish the app, and verify storage apply is idempotent.'
+    Invoke-Checked npm @('run', 'observability:provision', '--', '--workspace-id', $workspace, '--prepare')
+    Write-Host 'With -Apply: provision the demo workloads and reporting tables, verify workspace-local bindings, validate, preview the exact target, publish the app, configure app-local ingestion/scheduling, and verify storage apply is idempotent.'
     Write-Host 'No changes were made. Re-run with -Apply only after reviewing the workspace and cloud prerequisites.'
     exit 0
 }
 
 Invoke-Checked npm @('run', 'provision', '--', '--workspace-id', $workspace, '--apply')
+Invoke-Checked npm @('run', 'observability:provision', '--', '--workspace-id', $workspace, '--prepare', '--apply')
+Invoke-Checked npm @('run', 'validate:workspace', '--', '--workspace-id', $workspace)
 foreach ($gate in @('typecheck', 'build', 'lint', 'test', 'validate:functions')) {
     Invoke-Checked npm @('run', $gate)
 }
@@ -57,15 +60,19 @@ if ($LASTEXITCODE -ne 0) { throw $resultText }
 $result = $resultText | ConvertFrom-Json
 $resultText | Write-Host
 if ($result.status -ne 'success') { throw 'Deployment did not succeed.' }
-foreach ($name in @('warehouse', 'lakehouse', 'inventory', 'metrics', 'fabriciq')) {
+if ($result.deployment.fabricWorkspaceId -ne $workspace -or -not $result.deployment.rayfinItemId) { throw 'Deployment result does not match the approved workspace/app.' }
+foreach ($name in @('warehouse', 'lakehouse', 'inventory', 'metrics', 'fabriciq', 'health')) {
     $generated = @($result.generate | Where-Object { $_.name -eq $name })
     if ($generated.Count -ne 1) { throw "Missing or ambiguous connector result for $name." }
     if ($generated[0].status -eq 'success') { continue }
     if ($name -in @('metrics', 'fabriciq') -and $generated[0].status -eq 'skipped' -and $generated[0].skipReason -eq 'non-graphql-connector') { continue }
     throw "Required connector $name did not complete its generation path."
 }
+Invoke-Checked npm @('run', 'observability:provision', '--', '--workspace-id', $workspace, '--app-id', $result.deployment.rayfinItemId, '--apply')
+Invoke-Checked npm @('run', 'validate:workspace', '--', '--workspace-id', $workspace)
 Invoke-Checked $node @($cli, 'up', 'storage', 'apply')
 $secondStorage = Invoke-Captured $node @($cli, 'up', 'storage', 'apply')
 $secondStorage | Write-Host
 if ($secondStorage -notmatch 'No changes detected') { throw 'Second storage apply was not idempotent.' }
-Write-Host 'Published. Complete README.md live connector, browser, and persistence checks, then bootstrap an administrator separately.'
+Invoke-Checked $node @($cli, 'up', 'status', '--json')
+Write-Host 'App published and workspace-local reporting configured. Complete README.md live connector, browser, and persistence checks, then bootstrap an administrator separately.'
